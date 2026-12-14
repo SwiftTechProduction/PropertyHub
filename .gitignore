@@ -1,0 +1,62 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+dist/
+dist-ssr/
+**/dist/
+
+# Environment and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+*.local
+
+# Backend is outside the Homepage / Landing Page scope
+server/
+
+# Unrelated client pages
+client/src/pages/ConfirmResetPassword.tsx
+client/src/pages/ForgotPassword.tsx
+client/src/pages/Login.tsx
+client/src/pages/ProfilePage.tsx
+client/src/pages/PropertyDetail.tsx
+client/src/pages/Register.tsx
+client/src/pages/RentalDashboard.tsx
+client/src/pages/TenantDashboard.tsx
+client/src/pages/UserRentalDashboard.tsx
+
+# Unrelated dashboard and rental components
+client/src/components/SocialLogin.tsx
+client/src/components/rental/
+
+# Authentication and extra feature implementation
+client/src/utils/date.ts
+client/src/utils/fileValidation.ts
+
+# Styles used only by pages outside the Landing Page
+client/src/property-auth.css
+client/src/property-dashboard.css
+client/src/property-detail.css
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
