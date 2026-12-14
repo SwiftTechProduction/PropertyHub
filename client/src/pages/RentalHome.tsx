@@ -1,63 +1,63 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { FaArrowRight, FaBed, FaChevronLeft, FaChevronRight, FaMapMarkerAlt, FaStar, FaUsers } from 'react-icons/fa';
-import api from '../utils/axios';
-import type { RentalProperty } from '../types';
-import { formatRupiah } from '../utils/currency';
-import { useAuth } from '../context/AuthContext';
-import Pagination from '../components/Pagination';
+import type { FormEvent } from 'react';
+import { FaArrowRight, FaChevronLeft, FaChevronRight, FaMapMarkerAlt, FaStar, FaUsers } from 'react-icons/fa';
 
-type Search = { city: string; checkIn: string; checkOut: string; guests: string; categoryId: string; search: string; sort: string; page: number; pageSize: number };
-type PageResult = { items: RentalProperty[]; total: number; page: number; pageSize: number; pageCount: number };
-type Category = { _id: number | string; name: string };
-const fallbackImage = 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=80';
+type Property = {
+    id: number;
+    title: string;
+    city: string;
+    address: string;
+    category: string;
+    image: string;
+    guestCapacity: number;
+    rating: number;
+    reviewCount: number;
+    price: number;
+};
+
 const slides = [
     { image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1600&q=85', eyebrow: 'RUANG UNTUK PERJALANANMU', title: <>Temukan tempat yang terasa seperti <em>rumah.</em></>, caption: 'Lebih dekat dengan yang kamu cari.' },
     { image: 'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1600&q=85', eyebrow: 'PILIH TANGGALMU', title: <>Harga yang pas untuk setiap <em>rencana.</em></>, caption: 'Bandingkan harga menginap, malam demi malam.' },
-    { image: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=85', eyebrow: 'ISTIRAHAT DENGAN CARAmu', title: <>Temukan ruang untuk <em>singgah.</em></>, caption: 'Penginapan pilihan di kota tujuanmu.' }
+    { image: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=85', eyebrow: 'ISTIRAHAT DENGAN CARAmu', title: <>Temukan ruang untuk <em>singgah.</em></>, caption: 'Penginapan pilihan di kota tujuanmu.' },
 ];
 
+const properties: Property[] = [
+    { id: 1, title: 'Sora House Bandung', city: 'Bandung', address: 'Dago Pakar', category: 'Villa', image: 'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=900&q=80', guestCapacity: 6, rating: 4.9, reviewCount: 128, price: 2450000 },
+    { id: 2, title: 'The Kayana Residence', city: 'Jakarta', address: 'Menteng', category: 'Apartemen', image: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=900&q=80', guestCapacity: 4, rating: 4.8, reviewCount: 96, price: 1850000 },
+    { id: 3, title: 'Nusa Tropic Retreat', city: 'Bali', address: 'Ubud', category: 'Villa', image: 'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=900&q=80', guestCapacity: 8, rating: 4.9, reviewCount: 204, price: 3200000 },
+    { id: 4, title: 'Joglo Garden Inn', city: 'Yogyakarta', address: 'Kotagede', category: 'Hotel', image: 'https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=900&q=80', guestCapacity: 3, rating: 4.7, reviewCount: 84, price: 980000 },
+    { id: 5, title: 'Lombok Breeze Villa', city: 'Lombok', address: 'Senggigi', category: 'Villa', image: 'https://images.unsplash.com/photo-1600607688969-a5bfcd646154?auto=format&fit=crop&w=900&q=80', guestCapacity: 5, rating: 4.8, reviewCount: 71, price: 2100000 },
+    { id: 6, title: 'Surabaya Central Loft', city: 'Surabaya', address: 'Gubeng', category: 'Apartemen', image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80', guestCapacity: 4, rating: 4.6, reviewCount: 63, price: 1250000 },
+];
+
+const formatRupiah = (value: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
+
 const RentalHome = () => {
-    const { user } = useAuth();
     const [city, setCity] = useState('');
     const [checkIn, setCheckIn] = useState('');
-    const [checkOut, setCheckOut] = useState('');
+    const [duration, setDuration] = useState('1');
     const [guests, setGuests] = useState('1');
-    const [nameInput, setNameInput] = useState('');
-    const [categories, setCategories] = useState<Category[]>([]);
-    const [result, setResult] = useState<PageResult>({ items: [], total: 0, page: 1, pageSize: 9, pageCount: 0 });
-    const [query, setQuery] = useState<Search>({ city: '', checkIn: '', checkOut: '', guests: '1', categoryId: '', search: '', sort: 'price_asc', page: 1, pageSize: 9 });
+    const [category, setCategory] = useState('');
+    const [search, setSearch] = useState('');
     const [slide, setSlide] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
 
     useEffect(() => {
         const timer = window.setInterval(() => setSlide((current) => (current + 1) % slides.length), 7000);
         return () => window.clearInterval(timer);
     }, []);
 
-    useEffect(() => { api.get('/categories').then(({ data }) => setCategories(data)).catch(() => setCategories([])); }, []);
-
-    useEffect(() => {
-        let cancelled = false;
-        api.get('/properties', { params: query }).then(({ data }) => { if (!cancelled) setResult(data); })
-            .catch((caught) => { if (!cancelled) setError(caught.response?.data?.message || 'Properti belum dapat dimuat.'); })
-            .finally(() => { if (!cancelled) setLoading(false); });
-        return () => { cancelled = true; };
-    }, [query]);
-
-    const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    const submitSearch = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        setQuery((current) => ({ ...current, city, checkIn, checkOut, guests, page: 1 }));
         document.getElementById('stays')?.scrollIntoView({ behavior: 'smooth' });
     };
 
-    const applyNameFilter = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setQuery((current) => ({ ...current, search: nameInput.trim(), page: 1 }));
-    };
+    const filteredProperties = properties.filter((property) =>
+        (!city || property.city === city) &&
+        (!category || property.category === category) &&
+        (!search || property.title.toLowerCase().includes(search.toLowerCase())) &&
+        property.guestCapacity >= Number(guests),
+    );
 
-    const changeSort = (sort: string) => setQuery((current) => ({ ...current, sort, page: 1 }));
     const activeSlide = slides[slide];
 
     return (
@@ -71,26 +71,97 @@ const RentalHome = () => {
                 </div>
                 <div className="rental-hero-photo" style={{ backgroundImage: `url(${activeSlide.image})` }}>
                     <div className="hero-photo-caption"><span>Tempat menginap pilihan</span><strong>{activeSlide.caption}</strong></div>
-                    <div className="hero-carousel-controls"><button onClick={() => setSlide((slide + slides.length - 1) % slides.length)} aria-label="Slide sebelumnya"><FaChevronLeft /></button><span>{slide + 1} / {slides.length}</span><button onClick={() => setSlide((slide + 1) % slides.length)} aria-label="Slide berikutnya"><FaChevronRight /></button></div>
+                    <div className="hero-carousel-controls">
+                        <button type="button" onClick={() => setSlide((slide + slides.length - 1) % slides.length)} aria-label="Slide sebelumnya"><FaChevronLeft /></button>
+                        <span>{slide + 1} / {slides.length}</span>
+                        <button type="button" onClick={() => setSlide((slide + 1) % slides.length)} aria-label="Slide berikutnya"><FaChevronRight /></button>
+                    </div>
                 </div>
             </section>
 
             <form className="stay-search" onSubmit={submitSearch}>
-                <label className="search-field search-destination"><span><FaMapMarkerAlt /> DESTINASI</span><select value={city} onChange={(event) => setCity(event.target.value)}><option value="">Pilih kota tujuan</option>{['Jakarta', 'Bandung', 'Yogyakarta', 'Bali', 'Surabaya', 'Lombok', 'Malang', 'Semarang'].map((name) => <option value={name} key={name}>{name}</option>)}</select></label>
-                <label className="search-field"><span>CHECK-IN</span><input type="date" min={new Date().toISOString().slice(0, 10)} value={checkIn} onChange={(event) => { setCheckIn(event.target.value); if (checkOut && event.target.value >= checkOut) setCheckOut(''); }} /></label>
-                <label className="search-field"><span>CHECK-OUT</span><input type="date" min={checkIn || new Date().toISOString().slice(0, 10)} value={checkOut} onChange={(event) => setCheckOut(event.target.value)} /></label>
-                <label className="search-field search-guests"><span><FaUsers /> TAMU</span><input type="number" min="1" max="9999" required value={guests} onChange={(event) => setGuests(event.target.value)} /></label>
+                <label className="search-field search-destination">
+                    <span><FaMapMarkerAlt /> KOTA TUJUAN</span>
+                    <select value={city} onChange={(event) => setCity(event.target.value)}>
+                        <option value="">Pilih kota tujuan</option>
+                        {['Jakarta', 'Bandung', 'Yogyakarta', 'Bali', 'Surabaya', 'Lombok', 'Malang', 'Semarang'].map((name) => <option value={name} key={name}>{name}</option>)}
+                    </select>
+                </label>
+                <label className="search-field">
+                    <span>TANGGAL BERANGKAT</span>
+                    <input type="date" min={new Date().toISOString().slice(0, 10)} value={checkIn} onChange={(event) => setCheckIn(event.target.value)} />
+                </label>
+                <label className="search-field">
+                    <span>DURASI</span>
+                    <select value={duration} onChange={(event) => setDuration(event.target.value)}>
+                        {[1, 2, 3, 4, 5, 7, 14].map((night) => <option value={night} key={night}>{night} malam</option>)}
+                    </select>
+                </label>
+                <label className="search-field search-guests">
+                    <span><FaUsers /> TAMU</span>
+                    <input type="number" min="1" max="12" value={guests} onChange={(event) => setGuests(event.target.value)} />
+                </label>
                 <button className="search-submit" type="submit" aria-label="Cari penginapan"><FaArrowRight /></button>
             </form>
 
             <section id="stays" className="stay-list-section">
-                <div className="stay-section-heading"><div><span className="rental-kicker">PILIHAN PENGINAPAN · {result.total} HASIL</span><h2>Ruang untuk singgah, bekerja, atau berlibur.</h2></div></div>
-                <div className="catalog-controls"><form className="catalog-name-filter" onSubmit={applyNameFilter}><input aria-label="Cari nama properti" placeholder="Cari nama properti" value={nameInput} onChange={(event) => setNameInput(event.target.value)} /><button type="submit">Cari</button></form><label>Kategori<select value={query.categoryId} onChange={(event) => setQuery((current) => ({ ...current, categoryId: event.target.value, page: 1 }))}><option value="">Semua kategori</option>{categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}</select></label><label>Urutkan<select value={query.sort} onChange={(event) => changeSort(event.target.value)}><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option><option value="name_asc">Nama A–Z</option><option value="name_desc">Nama Z–A</option></select></label></div>
-                {error && <p className="rental-alert" role="alert">{error}</p>}
-                {loading ? <div className="stay-grid">{[1, 2, 3].map((item) => <div className="stay-skeleton" key={item} />)}</div> : result.items.length ? <div className="stay-grid">{result.items.map((property) => <Link to={`/properties/${property._id}`} key={property._id} className="stay-card"><div className="stay-card-image"><img src={property.image || fallbackImage} alt={property.title} loading="lazy" /><span className="stay-type">{property.category || property.propertyType}</span>{property.isAvailable === false && <span className="stay-availability">Tanggal ini penuh</span>}</div><div className="stay-card-content"><div className="stay-card-location">{property.city} <span>·</span> {property.address}</div><h3>{property.title}</h3><div className="stay-card-meta"><span><FaUsers /> Sampai {property.guestCapacity} tamu</span><span className="stay-rating"><FaStar /> {Number(property.rating || 0).toFixed(1)} ({property.reviewCount || 0})</span></div><div className="stay-card-price"><strong>{formatRupiah(Number(property.startingPrice ?? property.basePrice))}</strong><span> / malam</span><FaArrowRight /></div></div></Link>)}</div> : <div className="empty-stays"><span className="empty-stays-mark"><FaBed /></span><h3>Belum ada penginapan di pencarian ini</h3><p>Coba ubah kota, tanggal, atau filter kategori.</p>{!user && <Link className="outline-link" to="/register/tenant">Daftar sebagai tenant <FaArrowRight /></Link>}</div>}
-                {!loading && <Pagination page={query.page} pageCount={result.pageCount} onChange={(page) => setQuery((current) => ({ ...current, page }))} />}
+                <div className="stay-section-heading">
+                    <div>
+                        <span className="rental-kicker">PILIHAN PENGINAPAN · {filteredProperties.length} HASIL</span>
+                        <h2>Ruang untuk singgah, bekerja, atau berlibur.</h2>
+                    </div>
+                </div>
+                <div className="catalog-controls">
+                    <form className="catalog-name-filter" onSubmit={(event) => event.preventDefault()}>
+                        <input aria-label="Cari nama properti" placeholder="Cari nama properti" value={search} onChange={(event) => setSearch(event.target.value)} />
+                    </form>
+                    <label>Kategori
+                        <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                            <option value="">Semua kategori</option>
+                            <option value="Villa">Villa</option>
+                            <option value="Apartemen">Apartemen</option>
+                            <option value="Hotel">Hotel</option>
+                        </select>
+                    </label>
+                </div>
+
+                {filteredProperties.length ? (
+                    <div className="stay-grid">
+                        {filteredProperties.map((property) => (
+                            <article className="stay-card" key={property.id}>
+                                <div className="stay-card-image">
+                                    <img src={property.image} alt={property.title} loading="lazy" />
+                                    <span className="stay-type">{property.category}</span>
+                                </div>
+                                <div className="stay-card-content">
+                                    <div className="stay-card-location">{property.city} <span>·</span> {property.address}</div>
+                                    <h3>{property.title}</h3>
+                                    <div className="stay-card-meta">
+                                        <span><FaUsers /> Sampai {property.guestCapacity} tamu</span>
+                                        <span className="stay-rating"><FaStar /> {property.rating.toFixed(1)} ({property.reviewCount})</span>
+                                    </div>
+                                    <div className="stay-card-price">
+                                        <strong>{formatRupiah(property.price)}</strong><span> / malam</span><FaArrowRight />
+                                    </div>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="empty-stays">
+                        <h3>Belum ada penginapan yang cocok</h3>
+                        <p>Coba ubah kota, kategori, nama, atau jumlah tamu.</p>
+                    </div>
+                )}
             </section>
-            {!user && <section className="tenant-banner"><div><span className="rental-kicker">PUNYA TEMPAT UNTUK DISEWAKAN?</span><h2>Jadikan ruangmu bagian dari perjalanan seseorang.</h2></div><Link to="/register/tenant">Mulai kelola properti <FaArrowRight /></Link></section>}
+
+            <section id="tentang" className="tenant-banner">
+                <div>
+                    <span className="rental-kicker">TENTANG PROPERTYHUB</span>
+                    <h2>Temukan penginapan yang sesuai untuk perjalananmu.</h2>
+                </div>
+                <a href="#stays">Lihat penginapan <FaArrowRight /></a>
+            </section>
         </div>
     );
 };

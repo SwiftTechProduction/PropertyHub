@@ -27,6 +27,8 @@ dist-ssr/
 server/
 
 # Unrelated client pages
+client/src/pages/*
+!client/src/pages/RentalHome.tsx
 client/src/pages/ConfirmResetPassword.tsx
 client/src/pages/ForgotPassword.tsx
 client/src/pages/Login.tsx
@@ -38,10 +40,15 @@ client/src/pages/TenantDashboard.tsx
 client/src/pages/UserRentalDashboard.tsx
 
 # Unrelated dashboard and rental components
+client/src/components/*
+!client/src/components/PropertyNavbar.tsx
 client/src/components/SocialLogin.tsx
 client/src/components/rental/
 
 # Authentication and extra feature implementation
+client/src/context/
+client/src/types.ts
+client/src/utils/
 client/src/utils/date.ts
 client/src/utils/fileValidation.ts
 
