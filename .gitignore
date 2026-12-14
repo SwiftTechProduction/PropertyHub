@@ -23,32 +23,91 @@ dist-ssr/
 **/.env.*
 *.local
 
-# Backend is outside the Homepage / Landing Page scope
-server/
+# Feature 2 scope: User / Tenant Authentication and Profiles
 
-# Unrelated client pages
-client/src/pages/ConfirmResetPassword.tsx
-client/src/pages/ForgotPassword.tsx
-client/src/pages/Login.tsx
-client/src/pages/ProfilePage.tsx
+# Hide server feature code outside authentication and profile
+server/*
+!server/app.ts
+!server/server.ts
+!server/propertyDb.ts
+!server/package.json
+!server/package-lock.json
+!server/tsconfig.json
+!server/vercel.json
+!server/routes/
+server/routes/*
+!server/routes/auth.ts
+!server/routes/categories.ts
+!server/routes/properties.ts
+!server/controllers/
+server/controllers/*
+!server/controllers/authController.ts
+!server/controllers/passwordController.ts
+!server/controllers/profileController.ts
+!server/controllers/googleAuthController.ts
+!server/controllers/facebookAuthController.ts
+!server/controllers/catalogController.ts
+!server/controllers/categoryController.ts
+!server/controllers/propertyController.ts
+!server/controllers/rentalBookingController.ts
+!server/middleware/
+server/middleware/*
+!server/middleware/auth.ts
+!server/middleware/cors.ts
+!server/utils/
+server/utils/*
+!server/utils/authRules.ts
+!server/utils/email.ts
+!server/utils/rentalRules.ts
+!server/utils/roomInventory.ts
+!server/utils/indonesiaHolidays.ts
+!server/types/
+server/types/*
+!server/types/express.d.ts
+
+# Feature 1: Homepage / Landing Page
+client/src/pages/RentalHome.tsx
+
+# Feature 3 and later: rental catalog, detail, dashboard, and management
 client/src/pages/PropertyDetail.tsx
-client/src/pages/Register.tsx
 client/src/pages/RentalDashboard.tsx
 client/src/pages/TenantDashboard.tsx
 client/src/pages/UserRentalDashboard.tsx
-
-# Unrelated dashboard and rental components
-client/src/components/SocialLogin.tsx
+client/src/components/NotificationBell.tsx
 client/src/components/rental/
-
-# Authentication and extra feature implementation
-client/src/utils/date.ts
-client/src/utils/fileValidation.ts
-
-# Styles used only by pages outside the Landing Page
-client/src/property-auth.css
-client/src/property-dashboard.css
+client/src/property-catalog.css
 client/src/property-detail.css
+client/src/property-dashboard.css
+
+# Server code outside authentication and profile APIs
+server/controllers/catalogController.ts
+server/controllers/categoryController.ts
+server/controllers/propertyController.ts
+server/controllers/propertyPricingController.ts
+server/controllers/reminderController.ts
+server/controllers/rentalBookingController.ts
+server/controllers/tenantPropertyController.ts
+server/controllers/tenantReportController.ts
+server/controllers/tenantReviewController.ts
+server/controllers/xenditController.ts
+server/routes/categories.ts
+server/routes/properties.ts
+server/routes/rentalBookings.ts
+server/utils/bookingEmails.ts
+server/utils/indonesiaHolidays.ts
+server/utils/propertyImages.ts
+server/utils/rentalEmail.ts
+server/utils/rentalRules.ts
+server/utils/roomInventory.ts
+server/propertySeed.ts
+server/dist/
+server/tests/categoryController.test.ts
+server/tests/propertyImages.test.ts
+server/tests/propertyPricingController.test.ts
+server/tests/rentalBookingPrice.test.ts
+server/tests/rentalRules.test.ts
+server/tests/roomInventoryDb.test.ts
+server/tests/xenditPayment.test.ts
 
 # Editor directories and files
 .vscode/*

@@ -3,24 +3,18 @@ import { FaArrowRight, FaBars, FaBuilding, FaHome, FaSearch, FaSignOutAlt, FaTim
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
-import NotificationBell from './NotificationBell';
 
 const PropertyNavbar = () => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
     const [loginOpen, setLoginOpen] = useState(false);
-    // Menutup menu ponsel setelah pengguna memilih tautan.
     const closeMenu = () => setMenuOpen(false);
-    const dashboardPath = user ? '/dashboard' : '/login';
-
-    // Menutup popup lalu membuka halaman login untuk role yang dipilih.
     const openLogin = (role: 'user' | 'tenant') => {
         setLoginOpen(false);
         navigate(`/login/${role}`);
     };
 
-    // Menghapus sesi lokal lalu kembali ke halaman utama.
     const logoutAccount = () => {
         logout();
         closeMenu();
@@ -34,7 +28,7 @@ const PropertyNavbar = () => {
                 <div className="property-header-actions"><button className="property-menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'}>{menuOpen ? <FaTimes /> : <FaBars />}</button></div>
                 <nav className={`property-nav${menuOpen ? ' property-nav-open' : ''}`} aria-label="Navigasi utama">
                     <NavLink to="/" end onClick={closeMenu}>Jelajahi</NavLink>
-                    {user ? <><Link to={dashboardPath} className="property-dashboard-link" onClick={closeMenu}>{user.role === 'tenant' ? 'Dashboard tenant' : 'Booking saya'}</Link><Link to="/profile" className="property-signin" onClick={closeMenu}>Profil</Link><NotificationBell userId={user._id} /><button className="property-account-button" onClick={logoutAccount}><FaSignOutAlt /> Keluar</button></> : <button type="button" className="property-login-button" onClick={() => { setLoginOpen(true); closeMenu(); }}>Masuk</button>}
+                    {user ? <><Link to="/profile" className="property-signin" onClick={closeMenu}>Profil</Link><button className="property-account-button" onClick={logoutAccount}><FaSignOutAlt /> Keluar</button></> : <button type="button" className="property-login-button" onClick={() => { setLoginOpen(true); closeMenu(); }}>Masuk</button>}
                 </nav>
             </div>
             {loginOpen && createPortal(<div className="login-role-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setLoginOpen(false); }}>
