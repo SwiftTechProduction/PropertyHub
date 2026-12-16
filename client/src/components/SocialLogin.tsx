@@ -46,7 +46,7 @@ const SocialLogin = ({ role, onError }: { role: 'user' | 'tenant'; onError: (mes
         if (loading) return;
         if (!credential) return onError('Google tidak mengembalikan token login.');
         setLoading(true); onError('');
-        try { await googleLogin(credential, role); navigate('/profile'); }
+        try { await googleLogin(credential, role); navigate(role === 'tenant' ? '/dashboard' : '/'); }
         catch (caught) { onError(caught instanceof Error ? caught.message : 'Login Google gagal.'); }
         finally { setLoading(false); }
     };
@@ -61,7 +61,7 @@ const SocialLogin = ({ role, onError }: { role: 'user' | 'tenant'; onError: (mes
             window.FB.login(async (response) => {
                 if (!response.authResponse?.accessToken) return onError('Login Facebook dibatalkan atau gagal.');
                 setLoading(true);
-                try { await facebookLogin(response.authResponse.accessToken, role); navigate('/profile'); }
+                try { await facebookLogin(response.authResponse.accessToken, role); navigate(role === 'tenant' ? '/dashboard' : '/'); }
                 catch (caught) { onError(caught instanceof Error ? caught.message : 'Login Facebook gagal.'); }
                 finally { setLoading(false); }
             }, { scope: 'public_profile,email' });

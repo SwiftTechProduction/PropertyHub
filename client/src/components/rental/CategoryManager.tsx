@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import { FaPen, FaPlus, FaTrash } from 'react-icons/fa';
+import api from '../../utils/axios';
+
+type Category = { _id: number | string; name: string };
+const defaultSuggestions = ['Hotel', 'Villa', 'Apartemen', 'Homestay', 'Guest house', 'Resort', 'Hostel'];
+const CategoryManager = ({ categories, onChange }: { categories: Category[]; onChange: (items: Category[]) => void }) => {
+    const [name, setName] = useState('');
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [editingName, setEditingName] = useState('');
+    const [suggestions, setSuggestions] = useState<string[]>([]);
+    const [error, setError] = useState('');
+    const [message, setMessage] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        api.get('/categories').then(({ data }) => { if (active) setSuggestions(data.map((item: Category) => item.name)); }).catch(() => {});
+        return () => { active = false; };
+    }, []);
+
+    const options = [...suggestions, ...categories.map((category) => category.name), ...defaultSuggestions]
+        .filter((value, index, list) => list.findIndex((item) => item.toLowerCase() === value.toLowerCase()) === index)
+        .sort((first, second) => first.localeCompare(second));
+
+    const add = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault(); setBusy(true); setError(''); setMessage('');
+        try {
+            const { data, status } = await api.post('/categories', { name });
+            onChange([...categories.filter((item) => String(item._id) !== String(data._id)), data].sort((first, second) => first.name.localeCompare(second.name)));
+            setMessage(status === 200 ? `Kategori ${data.name} sudah ada.` : `Kategori ${data.name} ditambahkan.`);
+            setName('');
+        }
+        catch (caught) { setError(caught.response?.data?.message || 'Kategori gagal ditambahkan.'); }
+        finally { setBusy(false); }
+    };
+
+    const save = async (category: Category) => {
+        const value = editingName;
+        if (!value?.trim()) return;
+        setBusy(true); setError('');
+        try { const { data } = await api.put(`/categories/${category._id}`, { name: value }); onChange(categories.map((item) => item._id === category._id ? data : item)); setEditingId(null); }
+        catch (caught) { setError(caught.response?.data?.message || 'Kategori gagal diperbarui.'); }
+        finally { setBusy(false); }
+    };
+
+    const remove = async (category: Category) => {
+        if (!window.confirm(`Hapus kategori “${category.name}”? Properti terkait akan kehilangan kategori.`)) return;
+        setBusy(true); setError('');
+        try { await api.delete(`/categories/${category._id}`); onChange(categories.filter((item) => item._id !== category._id)); }
+        catch (caught) { setError(caught.response?.data?.message || 'Kategori gagal dihapus.'); }
+        finally { setBusy(false); }
+    };
+
+    return <section className="dashboard-section category-manager"><div className="dashboard-section-heading"><div><span className="rental-kicker">PENGELOMPOKAN</span><h2>Kategori properti</h2></div></div><form className="category-create" onSubmit={(event) => void add(event)}><input required maxLength={60} list="category-suggestions" aria-label="Nama kategori" value={name} onChange={(event) => { setName(event.target.value); setMessage(''); }} placeholder="Pilih atau ketik nama kategori" /><datalist id="category-suggestions">{options.map((option) => <option value={option} key={option} />)}</datalist><button className="dark-action" disabled={busy}><FaPlus /> Tambah</button></form>{categories.map((category) => <div className="category-row" key={category._id}>{editingId === String(category._id) ? <><input autoFocus maxLength={60} list="category-suggestions" aria-label={`Nama kategori ${category.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} /><button className="approve-action" disabled={busy} onClick={() => void save(category)}>Simpan</button><button className="reject-action" disabled={busy} onClick={() => setEditingId(null)}>Batal</button></> : <><span>{category.name}</span><button aria-label={`Ubah ${category.name}`} onClick={() => { setEditingId(String(category._id)); setEditingName(category.name); setError(''); setMessage(''); }}><FaPen /></button><button aria-label={`Hapus ${category.name}`} disabled={busy} onClick={() => void remove(category)}><FaTrash /></button></>}</div>)}{message && <p className="rental-success" role="status">{message}</p>}{error && <p className="rental-alert" role="alert">{error}</p>}</section>;
+};
+
+export default CategoryManager;

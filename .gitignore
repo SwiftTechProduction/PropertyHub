@@ -22,11 +22,14 @@ dist-ssr/
 **/.env
 **/.env.*
 *.local
+!client/.env.example
+!server/.env.example
 
-# Feature 2 scope: User / Tenant Authentication and Profiles
+# Feature 1 and Feature 2 scope
 
 # Hide server feature code outside authentication and profile
 server/*
+!server/.env.example
 !server/app.ts
 !server/server.ts
 !server/propertyDb.ts
@@ -65,40 +68,42 @@ server/utils/*
 server/types/*
 !server/types/express.d.ts
 
-# Feature 1: Homepage / Landing Page
-client/src/pages/RentalHome.tsx
-
 # Feature 3 and later: rental catalog, detail, dashboard, and management
 client/src/pages/PropertyDetail.tsx
 client/src/pages/RentalDashboard.tsx
 client/src/pages/TenantDashboard.tsx
 client/src/pages/UserRentalDashboard.tsx
+!client/src/pages/PropertyDetail.tsx
+!client/src/pages/RentalDashboard.tsx
+!client/src/pages/TenantDashboard.tsx
 client/src/components/NotificationBell.tsx
 client/src/components/rental/
+!client/src/components/rental/
+client/src/components/rental/*
+!client/src/components/rental/AvailabilityReport.tsx
+!client/src/components/rental/CategoryManager.tsx
+!client/src/components/rental/PhotoEditor.tsx
+!client/src/components/rental/PhotoGallery.tsx
+!client/src/components/rental/PropertyManager.tsx
+!client/src/components/rental/RoomAvailability.tsx
+!client/src/components/rental/RoomManager.tsx
+!client/src/components/rental/SeasonalPriceManager.tsx
 client/src/property-catalog.css
 client/src/property-detail.css
-client/src/property-dashboard.css
+!client/src/property-catalog.css
+!client/src/property-detail.css
 
 # Server code outside authentication and profile APIs
-server/controllers/catalogController.ts
-server/controllers/categoryController.ts
-server/controllers/propertyController.ts
 server/controllers/propertyPricingController.ts
 server/controllers/reminderController.ts
-server/controllers/rentalBookingController.ts
 server/controllers/tenantPropertyController.ts
 server/controllers/tenantReportController.ts
 server/controllers/tenantReviewController.ts
 server/controllers/xenditController.ts
-server/routes/categories.ts
-server/routes/properties.ts
 server/routes/rentalBookings.ts
 server/utils/bookingEmails.ts
-server/utils/indonesiaHolidays.ts
 server/utils/propertyImages.ts
 server/utils/rentalEmail.ts
-server/utils/rentalRules.ts
-server/utils/roomInventory.ts
 server/propertySeed.ts
 server/dist/
 server/tests/categoryController.test.ts
@@ -108,6 +113,10 @@ server/tests/rentalBookingPrice.test.ts
 server/tests/rentalRules.test.ts
 server/tests/roomInventoryDb.test.ts
 server/tests/xenditPayment.test.ts
+!server/tests/
+server/tests/*
+!server/tests/rentalBookingPrice.test.ts
+!server/tests/rentalRules.test.ts
 
 # Editor directories and files
 .vscode/*

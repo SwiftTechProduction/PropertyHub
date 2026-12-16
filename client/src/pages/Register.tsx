@@ -23,7 +23,7 @@ const Register = () => {
 
     useEffect(() => { if (fixedRole) setRole(fixedRole); }, [fixedRole]);
 
-    if (user) return <Navigate to="/dashboard" replace />;
+    if (user) return <Navigate to="/profile" replace />;
 
     const submit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();

@@ -18,7 +18,10 @@ const Login = () => {
 
     const submit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault(); setLoading(true); setError('');
-        try { await login(email, password, expectedRole); navigate('/profile'); }
+        try {
+            const user = await login(email, password, expectedRole);
+            navigate(user.role === 'tenant' ? '/dashboard' : '/');
+        }
         catch (caught) { setError(errorMessage(caught)); }
         finally { setLoading(false); }
     };

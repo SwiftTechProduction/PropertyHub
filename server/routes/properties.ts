@@ -1,0 +1,10 @@
+import express from 'express';
+import { getProperties, getPropertyById, getPropertyCalendar } from '../controllers/catalogController';
+
+const router = express.Router();
+
+router.get('/', getProperties);
+router.get('/:id/calendar', getPropertyCalendar);
+router.get('/:id', getPropertyById);
+
+export default router;

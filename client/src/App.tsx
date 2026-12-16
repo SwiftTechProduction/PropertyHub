@@ -7,6 +7,8 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ConfirmResetPassword from "./pages/ConfirmResetPassword";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import PropertyDetail from "./pages/PropertyDetail";
+import RentalDashboard from "./pages/RentalDashboard";
 
 function App() {
   return (
@@ -21,6 +23,8 @@ function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/register/:role" element={<Register />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/properties/:id" element={<PropertyDetail />} />
+            <Route path="/dashboard" element={<RentalDashboard />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ConfirmResetPassword />} />
             <Route
