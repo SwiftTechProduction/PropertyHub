@@ -29,8 +29,6 @@ export interface RentalProperty {
     amenities: string[];
     isActive: boolean;
     tenantName: string;
-    rating: number;
-    reviewCount: number;
     isAvailable?: boolean;
 }
 
@@ -42,34 +40,8 @@ export interface PropertyRoom {
     totalUnits: number;
     basePrice: number;
     images?: string[];
-    unitsBooked?: number;
     availableUnits?: number;
     totalPrice?: number | string | null;
     isAvailable?: boolean;
-}
-
-export interface RentalBooking {
-    _id: number | string;
-    checkIn: string;
-    checkOut: string;
-    guests: number;
-    amount: number;
-    status: 'waiting_for_payment' | 'waiting_for_confirmation' | 'confirmed' | 'completed' | 'rejected' | 'cancelled' | 'expired';
-    paymentProof?: string;
-    hasReview?: boolean;
-    paymentDeadline?: string;
-    gatewayOrderId?: string | null;
-    gatewayProvider?: string | null;
-    gatewayAmount?: number | string | null;
-    gatewayCurrency?: string | null;
-    propertyId?: number | string;
-    propertyTitle: string;
-    city?: string;
-    image?: string;
-    roomName: string;
-    tenantName?: string;
-    tenantEmail?: string;
-    guestName?: string;
-    guestEmail?: string;
 }
 

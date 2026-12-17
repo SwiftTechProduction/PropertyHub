@@ -15,6 +15,12 @@ const indonesiaToday = () => {
     return `${value('year')}-${value('month')}-${value('day')}`;
 };
 
+const countNights = (checkIn: string, checkOut: string) => {
+    const start = Date.parse(`${checkIn}T00:00:00Z`);
+    const end = Date.parse(`${checkOut}T00:00:00Z`);
+    return Math.max(1, Math.round((end - start) / 86_400_000));
+};
+
 const PropertyDetail = () => {
     const { id } = useParams();
     const today = indonesiaToday();
@@ -31,47 +37,180 @@ const PropertyDetail = () => {
     const [calendarLoading, setCalendarLoading] = useState(true);
     const [calendarError, setCalendarError] = useState('');
     const [error, setError] = useState('');
-    const validGuests = Boolean(property) && Number.isInteger(Number(guests)) && Number(guests) >= 1 && Number(guests) <= Number(property?.guestCapacity);
+    const guestCount = Number(guests);
+    const validGuests = property !== null
+        && Number.isInteger(guestCount)
+        && guestCount >= 1
+        && guestCount <= Number(property.guestCapacity);
 
     useEffect(() => {
         let cancelled = false;
         setQuoteReady(false);
-        if (!checkOut) { setQuoteLoading(false); return; }
+        if (!checkOut) {
+            setQuoteLoading(false);
+            return;
+        }
+
         setQuoteLoading(true);
-        api.get(`/properties/${id}`, { params: { checkIn, checkOut } })
-            .then(({ data }) => { if (!cancelled) { setProperty(data); setQuoteReady(true); setGuests((current) => Number(current) > Number(data.guestCapacity) ? String(data.guestCapacity) : current); } })
-            .catch((caught) => { if (!cancelled) setError(caught.response?.data?.message || 'Detail penginapan belum dapat dimuat.'); })
-            .finally(() => { if (!cancelled) { setLoading(false); setQuoteLoading(false); } });
+
+        const loadProperty = async () => {
+            try {
+                const response = await api.get(`/properties/${id}`, {
+                    params: { checkIn, checkOut }
+                });
+                if (cancelled) return;
+
+                setProperty(response.data);
+                setQuoteReady(true);
+                setGuests((currentGuests) => {
+                    if (Number(currentGuests) > Number(response.data.guestCapacity)) {
+                        return String(response.data.guestCapacity);
+                    }
+                    return currentGuests;
+                });
+            } catch (caught) {
+                if (!cancelled) {
+                    setError(caught.response?.data?.message || 'Detail penginapan belum dapat dimuat.');
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                    setQuoteLoading(false);
+                }
+            }
+        };
+
+        void loadProperty();
         return () => { cancelled = true; };
     }, [id, checkIn, checkOut]);
 
     useEffect(() => {
         let cancelled = false;
-        if (!validGuests) { setCalendarDays([]); setCalendarLoading(false); return; }
+        if (!validGuests) {
+            setCalendarDays([]);
+            setCalendarLoading(false);
+            return;
+        }
+
         setCalendarLoading(true);
         setCalendarError('');
         setCalendarDays([]);
-        api.get(`/properties/${id}/calendar`, { params: { month: calendarMonth, guests } })
-            .then(({ data }) => { if (!cancelled) setCalendarDays(data); })
-            .catch(() => { if (!cancelled) setCalendarError('Kalender belum dapat dimuat.'); })
-            .finally(() => { if (!cancelled) setCalendarLoading(false); });
+
+        const loadCalendar = async () => {
+            try {
+                const response = await api.get(`/properties/${id}/calendar`, {
+                    params: { month: calendarMonth, guests }
+                });
+                if (!cancelled) {
+                    setCalendarDays(response.data);
+                }
+            } catch {
+                if (!cancelled) {
+                    setCalendarError('Kalender belum dapat dimuat.');
+                }
+            } finally {
+                if (!cancelled) {
+                    setCalendarLoading(false);
+                }
+            }
+        };
+
+        void loadCalendar();
         return () => { cancelled = true; };
     }, [id, calendarMonth, guests, validGuests]);
 
-    const nights = checkOut ? Math.max(1, Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000)) : 0;
-    const estimate = (room: PropertyRoom) => Number(room.totalPrice ?? Number(room.basePrice) * nights);
+    let nights = 0;
+    if (checkOut) {
+        nights = countNights(checkIn, checkOut);
+    }
+
+    const estimate = (room: PropertyRoom) => {
+        if (room.totalPrice !== undefined && room.totalPrice !== null) {
+            return Number(room.totalPrice);
+        }
+        return Number(room.basePrice) * nights;
+    };
 
     const selectCalendarDate = (date: string) => {
         setError('');
         setQuoteReady(false);
+        if (selectingCheckout && date > checkIn) {
+            setCheckOut(date);
+            setSelectingCheckout(false);
+            return;
+        }
+
         if (!selectingCheckout || date <= checkIn) {
             setCheckIn(date);
             setCheckOut('');
             setSelectingCheckout(true);
-        } else {
-            setCheckOut(date);
-            setSelectingCheckout(false);
         }
+    };
+
+    const renderCalendarCell = (day: CalendarDay | null, index: number) => {
+        if (!day) {
+            return <span className="calendar-empty" key={`empty-${index}`} />;
+        }
+
+        const isStart = day.date === checkIn;
+        const isEnd = day.date === checkOut;
+        const inRange = Boolean(checkOut && day.date > checkIn && day.date < checkOut);
+        const canCheckout = selectingCheckout && day.date > checkIn;
+        let className = 'calendar-day';
+
+        if (!day.isAvailable && !isEnd) {
+            className += ' calendar-day-unavailable';
+        }
+        if (isStart || isEnd) {
+            className += ' calendar-day-selected';
+        }
+        if (isStart) {
+            className += ' calendar-day-start';
+        }
+        if (isEnd) {
+            className += ' calendar-day-end';
+        }
+        if (inRange) {
+            className += ' calendar-day-in-range';
+        }
+
+        let dateLabel = `${day.date}`;
+        if (isStart) {
+            dateLabel += ', check-in';
+        } else if (isEnd) {
+            dateLabel += ', check-out';
+        }
+
+        if (day.isAvailable) {
+            dateLabel += `, ${formatRupiah(Number(day.price))}, ${day.availableUnits} unit tersedia`;
+        } else if (canCheckout || isEnd) {
+            dateLabel += ', penuh, bisa check-out';
+        } else {
+            dateLabel += ', penuh';
+        }
+
+        let priceLabel = 'Penuh';
+        if (day.isAvailable) {
+            priceLabel = formatRupiah(Number(day.price));
+        } else if (isEnd) {
+            priceLabel = 'Check-out';
+        }
+
+        return (
+            <button
+                type="button"
+                className={className}
+                key={day.date}
+                disabled={day.date < today || (!day.isAvailable && !canCheckout)}
+                aria-pressed={isStart || isEnd || inRange}
+                aria-label={dateLabel}
+                onClick={() => selectCalendarDate(day.date)}
+            >
+                <span>{Number(day.date.slice(8, 10))}</span>
+                <small>{priceLabel}</small>
+                {day.isAvailable && <small>{day.availableUnits} unit</small>}
+            </button>
+        );
     };
 
     if (loading) return <div className="property-loading">Memuat detail penginapan…</div>;
@@ -92,21 +231,16 @@ const PropertyDetail = () => {
                         <header><div><span className="rental-kicker">BANDINGKAN PER TANGGAL</span><h2>Harga dan ketersediaan</h2></div><div><button type="button" onClick={() => setCalendarMonth(shiftMonth(calendarMonth, -1))} aria-label="Bulan sebelumnya"><FaChevronLeft /></button><strong>{new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(`${calendarMonth}-01T00:00:00`))}</strong><button type="button" onClick={() => setCalendarMonth(shiftMonth(calendarMonth, 1))} aria-label="Bulan berikutnya"><FaChevronRight /></button></div></header>
                         <div className="calendar-selection" aria-live="polite"><div><span>Check-in</span><strong>{formatCalendarDate(checkIn)}</strong></div><FaArrowRight aria-hidden="true" /><div><span>Check-out</span><strong>{checkOut ? formatCalendarDate(checkOut) : 'Pilih tanggal'}</strong></div></div>
                         <div className="calendar-grid calendar-weekdays">{['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((day) => <span key={day}>{day}</span>)}</div>
-                        <div className="calendar-grid calendar-dates">{calendarCells(calendarMonth, calendarDays).map((day, index) => {
-                            if (!day) return <span className="calendar-empty" key={`empty-${index}`} />;
-                            const isStart = day.date === checkIn;
-                            const isEnd = day.date === checkOut;
-                            const inRange = Boolean(checkOut && day.date > checkIn && day.date < checkOut);
-                            const canCheckout = selectingCheckout && day.date > checkIn;
-                            return <button type="button" className={`calendar-day${day.isAvailable || isEnd ? '' : ' calendar-day-unavailable'}${isStart || isEnd ? ' calendar-day-selected' : ''}${isStart ? ' calendar-day-start' : ''}${isEnd ? ' calendar-day-end' : ''}${inRange ? ' calendar-day-in-range' : ''}`} key={day.date} disabled={day.date < today || (!day.isAvailable && !canCheckout)} aria-pressed={isStart || isEnd || inRange} aria-label={`${day.date}${isStart ? ', check-in' : isEnd ? ', check-out' : ''}, ${day.isAvailable ? `${formatRupiah(Number(day.price))}, ${day.availableUnits} unit tersedia` : canCheckout || isEnd ? 'penuh, bisa check-out' : 'penuh'}`} onClick={() => selectCalendarDate(day.date)}><span>{Number(day.date.slice(8, 10))}</span><small>{day.isAvailable ? formatRupiah(Number(day.price)) : isEnd ? 'Check-out' : 'Penuh'}</small>{day.isAvailable && <small>{day.availableUnits} unit</small>}</button>;
-                        })}</div>
+                        <div className="calendar-grid calendar-dates">
+                            {calendarCells(calendarMonth, calendarDays).map(renderCalendarCell)}
+                        </div>
                         {calendarLoading && <p role="status">Memuat kalender...</p>}{calendarError && <p role="alert">{calendarError}</p>}
                         <p>{selectingCheckout ? 'Pilih tanggal check-out.' : 'Pilih tanggal untuk memulai pilihan baru.'} Harga ditampilkan per malam sesuai aturan harga tenant.</p>
                     </section>
                     <div className="room-list"><div className="room-list-heading"><h2>Jenis kamar</h2><span>Harga menyesuaikan tanggal</span></div>
                         {property.rooms.map((room) => {
                             const available = validGuests && room.isAvailable !== false && Number(room.capacity) >= Number(guests);
-                            return <article className="room-option" key={room._id}><div className="room-icon">{room.name.slice(0, 1)}</div><div className="room-copy"><h3>{room.name}</h3><p>{room.description || `Maksimal ${room.capacity} tamu · ${room.totalUnits} unit`}</p><span><FaUsers /> Kapasitas {room.capacity} orang</span>{checkOut && quoteReady && <p>{room.availableUnits ?? 0} dari {room.totalUnits} unit tersedia</p>}</div><div className="room-booking"><strong>{!checkOut ? 'Pilih tanggal' : quoteLoading ? 'Menghitung...' : quoteReady ? formatRupiah(estimate(room)) : 'Harga belum tersedia'}</strong><small>{checkOut ? `${nights} malam · total` : 'Pilih tanggal check-out'}</small><span>{available ? 'Tersedia' : 'Tidak tersedia'}</span></div><PhotoGallery className="room-gallery" label={`kamar ${room.name}`} images={room.images || []} /></article>;
+                            return <article className="room-option" key={room._id}><div className="room-icon">{room.name.slice(0, 1)}</div><div className="room-copy"><h3>{room.name}</h3><p>{room.description || `Maksimal ${room.capacity} tamu · ${room.totalUnits} unit`}</p><span><FaUsers /> Kapasitas {room.capacity} orang</span>{checkOut && quoteReady && <p>{room.availableUnits ?? 0} dari {room.totalUnits} unit tersedia</p>}</div><div className="room-price"><strong>{!checkOut ? 'Pilih tanggal' : quoteLoading ? 'Menghitung...' : quoteReady ? formatRupiah(estimate(room)) : 'Harga belum tersedia'}</strong><small>{checkOut ? `${nights} malam · total` : 'Pilih tanggal check-out'}</small><span>{available ? 'Tersedia' : 'Tidak tersedia'}</span></div><PhotoGallery className="room-gallery" label={`kamar ${room.name}`} images={room.images || []} /></article>;
                         })}
                     </div>
                 </section>
@@ -123,13 +257,26 @@ const PropertyDetail = () => {
 };
 
 const shiftMonth = (month: string, offset: number) => {
-    const [year, value] = month.split('-').map(Number);
-    return new Date(Date.UTC(year, value - 1 + offset, 1)).toISOString().slice(0, 7);
+    const parts = month.split('-');
+    const year = Number(parts[0]);
+    const monthNumber = Number(parts[1]);
+    const nextMonth = new Date(Date.UTC(year, monthNumber - 1 + offset, 1));
+    return nextMonth.toISOString().slice(0, 7);
 };
 
 const calendarCells = (month: string, days: CalendarDay[]) => {
     const first = new Date(`${month}-01T00:00:00`).getDay();
-    return [...Array(first).fill(null), ...days];
+    const cells: (CalendarDay | null)[] = [];
+
+    for (let emptyDay = 0; emptyDay < first; emptyDay += 1) {
+        cells.push(null);
+    }
+
+    for (const day of days) {
+        cells.push(day);
+    }
+
+    return cells;
 };
 
 const formatCalendarDate = (date: string) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));

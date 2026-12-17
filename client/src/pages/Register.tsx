@@ -21,21 +21,31 @@ const Register = () => {
     const { user, register, resendVerificationOTP, verifyOTP } = useAuth();
     const navigate = useNavigate();
 
-    useEffect(() => { if (fixedRole) setRole(fixedRole); }, [fixedRole]);
+    useEffect(() => {
+        if (fixedRole) {
+            setRole(fixedRole);
+        }
+    }, [fixedRole]);
 
     if (user) return <Navigate to="/profile" replace />;
 
     const submit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        setLoading(true); setError(''); setNotice('');
+        setLoading(true);
+        setError('');
+        setNotice('');
+
         try {
             if (showOTP) {
                 await verifyOTP(email, otp, password);
                 navigate(`/login/${role}`);
-            } else {
-                const result = await register(name, email, role, phone, businessName);
-                setShowOTP(true); setNeedsVerification(false); setNotice(result.message);
+                return;
             }
+
+            const result = await register(name, email, role, phone, businessName);
+            setShowOTP(true);
+            setNeedsVerification(false);
+            setNotice(result.message);
         } catch (caught) {
             if (caught && typeof caught === 'object' && 'needsVerification' in caught && caught.needsVerification) {
                 setNeedsVerification(true);
@@ -47,24 +57,29 @@ const Register = () => {
     };
 
     const resendOTP = async () => {
-        setLoading(true); setError(''); setNotice('');
+        setLoading(true);
+        setError('');
+        setNotice('');
+
         try {
             const result = await resendVerificationOTP(email);
-            setShowOTP(true); setNeedsVerification(false); setNotice(result.message);
+            setShowOTP(true);
+            setNeedsVerification(false);
+            setNotice(result.message);
         } catch (caught) {
             setError(caught instanceof Error ? caught.message : 'Kode verifikasi belum dapat dikirim ulang.');
         } finally { setLoading(false); }
     };
 
     return <section className="auth-panel">
-        <div className="text-center mb-8"><span className="eyebrow">{role === 'tenant' ? 'DAFTAR TENANT' : 'DAFTAR PENYEWA'} · PROPERTYHUB</span><h1 className="mt-3 text-3xl font-extrabold text-gray-900 mb-2">Buat akun</h1><p className="text-gray-500">Buat akun untuk menemukan atau mengelola penginapan.</p></div>
+        <div className="text-center mb-8"><span className="eyebrow">{role === 'tenant' ? 'DAFTAR TENANT' : 'DAFTAR PENYEWA'} · PROPERTYHUB</span><h1 className="mt-3 text-3xl font-extrabold text-gray-900 mb-2">Buat akun</h1><p className="text-gray-500">Buat akun untuk menjelajahi atau mengelola properti.</p></div>
         {error && <div role="alert" className="notice notice-error">{error}</div>}
         {notice && <div role="status" className="notice notice-success">{notice}</div>}
         <form onSubmit={(event) => void submit(event)} className="space-y-5">
             {!showOTP ? <>
                 <label className="field-label" htmlFor="register-name">Nama lengkap<input id="register-name" className="field-control mt-2" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
                 <label className="field-label" htmlFor="register-email">Alamat email<input id="register-email" type="email" className="field-control mt-2" required value={email} onChange={(event) => { setEmail(event.target.value); setNeedsVerification(false); }} /></label>
-                {!fixedRole && <label className="field-label" htmlFor="register-role">Saya mendaftar sebagai<select id="register-role" className="field-control mt-2" value={role} onChange={(event) => setRole(event.target.value as 'user' | 'tenant')}><option value="user">Penyewa — mencari dan memesan properti</option><option value="tenant">Tenant — memasang dan mengelola properti</option></select></label>}
+                {!fixedRole && <label className="field-label" htmlFor="register-role">Saya mendaftar sebagai<select id="register-role" className="field-control mt-2" value={role} onChange={(event) => setRole(event.target.value as 'user' | 'tenant')}><option value="user">Penyewa — menjelajahi katalog properti</option><option value="tenant">Tenant — memasang dan mengelola properti</option></select></label>}
                 {role === 'tenant' && <><label className="field-label" htmlFor="tenant-phone">Nomor telepon tenant<input id="tenant-phone" type="tel" className="field-control mt-2" required maxLength={30} value={phone} onChange={(event) => setPhone(event.target.value)} /></label><label className="field-label" htmlFor="tenant-business">Nama usaha / penginapan<input id="tenant-business" className="field-control mt-2" required maxLength={120} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label></>}
             </> : <>
                 <p className="notice notice-success">Kode verifikasi dikirim ke email. Periksa inbox atau folder spam.</p>

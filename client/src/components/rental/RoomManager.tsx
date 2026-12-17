@@ -6,10 +6,45 @@ import PhotoEditor from './PhotoEditor';
 import PhotoGallery from './PhotoGallery';
 import RoomAvailability from './RoomAvailability';
 
-type RoomDraft = { name: string; description: string; capacity: string; totalUnits: string; basePrice: string; images: string[] };
-const blankRoom = (): RoomDraft => ({ name: '', description: '', capacity: '2', totalUnits: '1', basePrice: '0', images: [] });
-const toDraft = (room: PropertyRoom): RoomDraft => ({ name: room.name, description: room.description || '', capacity: String(room.capacity), totalUnits: String(room.totalUnits), basePrice: String(room.basePrice), images: room.images || [] });
-const roomBody = (room: RoomDraft) => ({ ...room, capacity: Number(room.capacity), totalUnits: Number(room.totalUnits), basePrice: Number(room.basePrice) });
+type RoomDraft = {
+    name: string;
+    description: string;
+    capacity: string;
+    totalUnits: string;
+    basePrice: string;
+    images: string[];
+};
+
+const blankRoom = (): RoomDraft => {
+    return {
+        name: '',
+        description: '',
+        capacity: '2',
+        totalUnits: '1',
+        basePrice: '0',
+        images: []
+    };
+};
+
+const toDraft = (room: PropertyRoom): RoomDraft => {
+    return {
+        name: room.name,
+        description: room.description || '',
+        capacity: String(room.capacity),
+        totalUnits: String(room.totalUnits),
+        basePrice: String(room.basePrice),
+        images: room.images || []
+    };
+};
+
+const roomBody = (room: RoomDraft) => {
+    return {
+        ...room,
+        capacity: Number(room.capacity),
+        totalUnits: Number(room.totalUnits),
+        basePrice: Number(room.basePrice)
+    };
+};
 
 const RoomManager = ({ propertyId, rooms, onReload }: { propertyId: string | number; rooms: PropertyRoom[]; onReload: () => Promise<void> }) => {
     const [editing, setEditing] = useState<string | null>(null);
@@ -19,35 +54,115 @@ const RoomManager = ({ propertyId, rooms, onReload }: { propertyId: string | num
     const [busy, setBusy] = useState(false);
 
     const addRoom = async (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault(); setBusy(true); setError('');
-        try { await api.post(`/properties/${propertyId}/rooms`, roomBody(newRoom)); setNewRoom(blankRoom()); await onReload(); }
-        catch (caught) { setError(caught.response?.data?.message || 'Kamar gagal ditambahkan.'); }
-        finally { setBusy(false); }
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+
+        try {
+            await api.post(`/properties/${propertyId}/rooms`, roomBody(newRoom));
+            setNewRoom(blankRoom());
+            await onReload();
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Kamar gagal ditambahkan.');
+        } finally {
+            setBusy(false);
+        }
     };
 
     const saveRoom = async (event: React.FormEvent<HTMLFormElement>, roomId: string | number) => {
-        event.preventDefault(); setBusy(true); setError('');
-        try { await api.put(`/properties/${propertyId}/rooms/${roomId}`, roomBody(draft)); setEditing(null); await onReload(); }
-        catch (caught) { setError(caught.response?.data?.message || 'Kamar gagal diperbarui.'); }
-        finally { setBusy(false); }
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+
+        try {
+            await api.put(`/properties/${propertyId}/rooms/${roomId}`, roomBody(draft));
+            setEditing(null);
+            await onReload();
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Kamar gagal diperbarui.');
+        } finally {
+            setBusy(false);
+        }
     };
 
     const removeRoom = async (room: PropertyRoom) => {
         if (!window.confirm(`Hapus tipe kamar “${room.name}”?`)) return;
-        setBusy(true); setError('');
-        try { await api.delete(`/properties/${propertyId}/rooms/${room._id}`); await onReload(); }
-        catch (caught) { setError(caught.response?.data?.message || 'Kamar tidak dapat dihapus.'); }
-        finally { setBusy(false); }
+        setBusy(true);
+        setError('');
+
+        try {
+            await api.delete(`/properties/${propertyId}/rooms/${room._id}`);
+            await onReload();
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Kamar tidak dapat dihapus.');
+        } finally {
+            setBusy(false);
+        }
     };
 
-    const fields = (value: RoomDraft, setValue: (room: RoomDraft) => void) => <>
-        <label>Nama tipe kamar<input required maxLength={100} value={value.name} onChange={(event) => setValue({ ...value, name: event.target.value })} /></label>
-        <label>Kapasitas tamu<input required type="number" min="1" max="9999" value={value.capacity} onChange={(event) => setValue({ ...value, capacity: event.target.value })} /></label>
-        <label>Harga / malam (Rp)<input required type="number" min="0" value={value.basePrice} onChange={(event) => setValue({ ...value, basePrice: event.target.value })} /></label>
-        <label>Jumlah unit<input required type="number" min="1" max="1000" value={value.totalUnits} onChange={(event) => setValue({ ...value, totalUnits: event.target.value })} /></label>
-        <label className="room-description">Deskripsi kamar<textarea required maxLength={1000} rows={2} value={value.description} onChange={(event) => setValue({ ...value, description: event.target.value })} /></label>
-        <PhotoEditor label="Foto kamar" images={value.images} onChange={(images) => setValue({ ...value, images })} onError={setError} />
-    </>;
+    const fields = (value: RoomDraft, setValue: (room: RoomDraft) => void) => {
+        return (
+            <>
+                <label>
+                    Nama tipe kamar
+                    <input
+                        required
+                        maxLength={100}
+                        value={value.name}
+                        onChange={(event) => setValue({ ...value, name: event.target.value })}
+                    />
+                </label>
+                <label>
+                    Kapasitas tamu
+                    <input
+                        required
+                        type="number"
+                        min="1"
+                        max="9999"
+                        value={value.capacity}
+                        onChange={(event) => setValue({ ...value, capacity: event.target.value })}
+                    />
+                </label>
+                <label>
+                    Harga / malam (Rp)
+                    <input
+                        required
+                        type="number"
+                        min="0"
+                        value={value.basePrice}
+                        onChange={(event) => setValue({ ...value, basePrice: event.target.value })}
+                    />
+                </label>
+                <label>
+                    Jumlah unit
+                    <input
+                        required
+                        type="number"
+                        min="1"
+                        max="1000"
+                        value={value.totalUnits}
+                        onChange={(event) => setValue({ ...value, totalUnits: event.target.value })}
+                    />
+                </label>
+                <label className="room-description">
+                    Deskripsi kamar
+                    <textarea
+                        required
+                        maxLength={1000}
+                        rows={2}
+                        value={value.description}
+                        onChange={(event) => setValue({ ...value, description: event.target.value })}
+                    />
+                </label>
+                <PhotoEditor
+                    label="Foto kamar"
+                    images={value.images}
+                    onChange={(images) => setValue({ ...value, images })}
+                    onError={setError}
+                />
+            </>
+        );
+    };
 
     return <div className="room-management"><h4>Kamar dan ketersediaan</h4>
         {rooms.map((room) => <div className="room-management-item" key={room._id}>

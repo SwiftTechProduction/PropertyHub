@@ -19,16 +19,6 @@ button { cursor: pointer; }
 .property-brand-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: #214f40; color: #fff; font-family: 'DM Sans', sans-serif; font-size: 15px; }
 .property-nav { display: flex; align-items: center; gap: 2rem; color: #52635b; font-size: .9rem; font-weight: 650; }
 .property-header-actions { display: flex; align-items: center; gap: .6rem; margin-left: auto; }
-.notification-bell { position: relative; }
-.notification-toggle { position: relative; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #dfe7df; border-radius: 4px; background: white; color: #214f40; font-size: 1rem; }
-.notification-toggle > span { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; display: grid; place-items: center; border-radius: 9px; background: #b94d39; padding: 0 3px; color: white; font-size: .6rem; }
-.notification-menu { position: absolute; top: calc(100% + .6rem); right: 0; width: min(350px, calc(100vw - 2rem)); max-height: 65vh; overflow-y: auto; border: 1px solid #e0e9e1; border-radius: 4px; background: white; box-shadow: 0 12px 30px rgba(20,35,27,.16); color: #294438; }
-.notification-heading { display: flex; justify-content: space-between; padding: .8rem 1rem; border-bottom: 1px solid #edf1ed; }
-.notification-heading button { border: 0; background: none; font-size: 1.2rem; color: #526a5c; }
-.notification-menu > p { padding: .5rem 1rem; color: #728078; font-size: .8rem; }
-.notification-list a { display: grid; gap: .3rem; padding: .8rem 1rem; border-bottom: 1px solid #edf1ed; color: #334e40; font-size: .8rem; }
-.notification-list a.notification-unread { background: #eef7f0; }
-.notification-list small { color: #738378; font-size: .68rem; }
 .property-nav a:hover { color: #1d5945; }
 .property-dashboard-link { color: #1d5945; }
 .property-signin { padding: .6rem .2rem; }

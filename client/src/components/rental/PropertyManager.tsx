@@ -24,39 +24,124 @@ const PropertyManager = ({ properties, categories, onReload }: { properties: Pro
     const visibleProperties = properties.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     const openEditor = (property?: PropertyRow) => {
-        setEditingId(property ? String(property._id) : null);
-        setForm(property ? { title: property.title, categoryId: String(property.categoryId || ''), city: property.city, address: property.address, description: property.description, guestCapacity: String(property.guestCapacity), basePrice: String(property.basePrice), images: property.images?.length ? property.images : property.image ? [property.image] : [], amenities: (property.amenities || []).join(', ') } : { ...blankForm, categoryId: String(categories[0]?._id || '') });
-        setShowForm(true); setError('');
+        if (property) {
+            let images = property.images || [];
+            if (images.length === 0 && property.image) {
+                images = [property.image];
+            }
+
+            setEditingId(String(property._id));
+            setForm({
+                title: property.title,
+                categoryId: String(property.categoryId || ''),
+                city: property.city,
+                address: property.address,
+                description: property.description,
+                guestCapacity: String(property.guestCapacity),
+                basePrice: String(property.basePrice),
+                images,
+                amenities: (property.amenities || []).join(', ')
+            });
+        } else {
+            setEditingId(null);
+            setForm({
+                ...blankForm,
+                categoryId: String(categories[0]?._id || '')
+            });
+        }
+
+        setShowForm(true);
+        setError('');
     };
 
     const save = async (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault(); setBusy(true); setError('');
-        if (!form.images.length) { setError('Properti memerlukan setidaknya satu foto.'); setBusy(false); return; }
-        const body = { ...form, propertyType: categories.find((category) => String(category._id) === form.categoryId)?.name, guestCapacity: Number(form.guestCapacity), basePrice: Number(form.basePrice), amenities: form.amenities.split(',').map((item) => item.trim()).filter(Boolean) };
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+
+        if (form.images.length === 0) {
+            setError('Properti memerlukan setidaknya satu foto.');
+            setBusy(false);
+            return;
+        }
+
+        const selectedCategory = categories.find((category) => {
+            return String(category._id) === form.categoryId;
+        });
+        const amenities: string[] = [];
+        for (const item of form.amenities.split(',')) {
+            const amenity = item.trim();
+            if (amenity) {
+                amenities.push(amenity);
+            }
+        }
+
+        const body = {
+            ...form,
+            propertyType: selectedCategory?.name,
+            guestCapacity: Number(form.guestCapacity),
+            basePrice: Number(form.basePrice),
+            amenities
+        };
+
         try {
             const original = properties.find((property) => String(property._id) === editingId);
             const unchangedLegacyPhoto = original && form.images.length === 1 && form.images[0] === original.image && form.images[0].length > 4_000_000;
-            if (editingId && unchangedLegacyPhoto) { const { images, ...otherFields } = body; await api.put(`/properties/${editingId}`, otherFields); }
-            else if (editingId) await api.put(`/properties/${editingId}`, body);
-            else await api.post('/properties', { ...body, rooms: [{ name: 'Kamar standar', description: form.description, capacity: Number(form.guestCapacity), totalUnits: 1, basePrice: Number(form.basePrice) }] });
-            setShowForm(false); await onReload();
-        } catch (caught) { setError(caught.response?.data?.message || 'Properti belum dapat disimpan.'); }
-        finally { setBusy(false); }
+
+            if (editingId) {
+                if (unchangedLegacyPhoto) {
+                    const { images, ...otherFields } = body;
+                    await api.put(`/properties/${editingId}`, otherFields);
+                } else {
+                    await api.put(`/properties/${editingId}`, body);
+                }
+            } else {
+                const defaultRoom = {
+                    name: 'Kamar standar',
+                    description: form.description,
+                    capacity: Number(form.guestCapacity),
+                    totalUnits: 1,
+                    basePrice: Number(form.basePrice)
+                };
+                await api.post('/properties', { ...body, rooms: [defaultRoom] });
+            }
+
+            setShowForm(false);
+            await onReload();
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Properti belum dapat disimpan.');
+        } finally {
+            setBusy(false);
+        }
     };
 
     const remove = async (property: PropertyRow) => {
         if (!window.confirm(`Hapus properti “${property.title}”?`)) return;
-        setBusy(true); setError('');
-        try { await api.delete(`/properties/${property._id}`); await onReload(); }
-        catch (caught) { setError(caught.response?.data?.message || 'Properti tidak dapat dihapus.'); }
-        finally { setBusy(false); }
+        setBusy(true);
+        setError('');
+
+        try {
+            await api.delete(`/properties/${property._id}`);
+            await onReload();
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Properti tidak dapat dihapus.');
+        } finally {
+            setBusy(false);
+        }
     };
 
     const toggle = async (property: PropertyRow) => {
-        setBusy(true); setError('');
-        try { await api.put(`/properties/${property._id}`, { isActive: !property.isActive }); await onReload(); }
-        catch (caught) { setError(caught.response?.data?.message || 'Status listing gagal diperbarui.'); }
-        finally { setBusy(false); }
+        setBusy(true);
+        setError('');
+
+        try {
+            await api.put(`/properties/${property._id}`, { isActive: !property.isActive });
+            await onReload();
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Status listing gagal diperbarui.');
+        } finally {
+            setBusy(false);
+        }
     };
 
     return <section className="dashboard-section"><div className="dashboard-section-heading"><div><span className="rental-kicker">INVENTARIS</span><h2>Properti kamu</h2></div><button className="dark-action" onClick={() => openEditor()}><FaPlus /> Tambah properti</button></div>

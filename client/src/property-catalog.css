@@ -60,7 +60,6 @@
 .stay-card-meta { display: flex; align-items: center; justify-content: space-between; gap: .6rem; color: #6f7d74; font-size: .72rem; }
 .stay-card-meta span { display: inline-flex; align-items: center; gap: .35rem; }
 .stay-card-meta svg { color: #d27651; font-size: .68rem; }
-.stay-rating { white-space: nowrap; }
 .stay-card-price { display: flex; align-items: baseline; gap: .25rem; margin-top: .9rem; border-top: 1px solid #eff0ec; padding-top: .8rem; color: #7a867f; font-size: .75rem; }
 .stay-card-price strong { color: #1c4938; font-size: 1.05rem; }
 .stay-card-price > svg { align-self: center; margin-left: auto; color: #d27651; }

@@ -25,9 +25,16 @@ export const register = async (req, res) => {
     const role = resolvePublicRegistrationRole(req.body.role);
     const phone = String(req.body.phone || '').trim();
     const businessName = String(req.body.businessName || '').trim();
-    if (!name || name.length > 100 || !emailPattern.test(email)) return res.status(400).json({ message: 'Nama dan email valid wajib diisi.' });
-    if (role === 'invalid') return res.status(400).json({ message: 'Role pendaftaran tidak valid.' });
-    if (role === 'tenant' && (!phone || phone.length > 30 || !businessName || businessName.length > 120)) return res.status(400).json({ message: 'Tenant wajib mengisi nomor telepon dan nama usaha.' });
+    if (!name || name.length > 100 || !emailPattern.test(email)) {
+        return res.status(400).json({ message: 'Nama dan email valid wajib diisi.' });
+    }
+    if (role === 'invalid') {
+        return res.status(400).json({ message: 'Role pendaftaran tidak valid.' });
+    }
+    if (role === 'tenant' && (!phone || phone.length > 30 || !businessName || businessName.length > 120)) {
+        return res.status(400).json({ message: 'Tenant wajib mengisi nomor telepon dan nama usaha.' });
+    }
+
     try {
         const existing = await pool.query('SELECT is_verified FROM users WHERE email=$1 AND is_deleted=FALSE', [email]);
         if (existing.rowCount) return res.status(409).json({ message: 'Email ini sudah digunakan.', ...(existing.rows[0].is_verified ? {} : { needsVerification: true, email }) });
@@ -44,9 +51,15 @@ export const register = async (req, res) => {
 
 export const resendVerificationOTP = async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
-    if (!emailPattern.test(email)) return res.status(400).json({ message: 'Alamat email tidak valid.' });
+    if (!emailPattern.test(email)) {
+        return res.status(400).json({ message: 'Alamat email tidak valid.' });
+    }
+
     const account = await pool.query('SELECT is_verified FROM users WHERE email=$1 AND is_deleted=FALSE', [email]);
-    if (!account.rowCount || account.rows[0].is_verified) return res.json({ message: 'Jika akun belum diverifikasi, kode akan dikirim.' });
+    if (!account.rowCount || account.rows[0].is_verified) {
+        return res.json({ message: 'Jika akun belum diverifikasi, kode akan dikirim.' });
+    }
+
     try {
         const otp = createOtp();
         await pool.query(`INSERT INTO otps(email,otp,action,expires_at) VALUES($1,$2,'account_verification',NOW()+INTERVAL '1 hour')
@@ -62,7 +75,10 @@ export const verifyOTP = async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const otp = String(req.body.otp || '');
     const password = String(req.body.password || '');
-    if (!emailPattern.test(email) || !/^\d{6}$/.test(otp) || password.length < 8) return res.status(400).json({ message: 'Email, OTP, dan password minimal 8 karakter wajib diisi.' });
+    if (!emailPattern.test(email) || !/^\d{6}$/.test(otp) || password.length < 8) {
+        return res.status(400).json({ message: 'Email, OTP, dan password minimal 8 karakter wajib diisi.' });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const verified = await withPropertyTransaction(async (client) => {
         const valid = await client.query(`SELECT id FROM otps WHERE email=$1 AND otp=$2 AND action='account_verification' AND expires_at>NOW() FOR UPDATE`, [email,otp]);
@@ -71,7 +87,10 @@ export const verifyOTP = async (req, res) => {
         await client.query('DELETE FROM otps WHERE id=$1', [valid.rows[0].id]);
         return Boolean(account.rowCount);
     });
-    if (!verified) return res.status(400).json({ message: 'Kode OTP salah, sudah digunakan, atau kedaluwarsa.' });
+    if (!verified) {
+        return res.status(400).json({ message: 'Kode OTP salah, sudah digunakan, atau kedaluwarsa.' });
+    }
+
     res.json({ message: 'Email terverifikasi dan password tersimpan. Silakan login.' });
 };
 
@@ -79,8 +98,17 @@ export const login = async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const result = await pool.query(`SELECT ${fields},password FROM users WHERE email=$1 AND is_deleted=FALSE`, [email]);
     const account = result.rows[0];
-    if (!account?.password || !await bcrypt.compare(String(req.body.password || ''), account.password)) return res.status(400).json({ message: 'Email atau password tidak cocok.' });
-    if (!account.isVerified) return res.status(403).json({ message: 'Akun belum diverifikasi.', needsVerification: true, email });
+    if (!account?.password) {
+        return res.status(400).json({ message: 'Email atau password tidak cocok.' });
+    }
+    const passwordMatches = await bcrypt.compare(String(req.body.password || ''), account.password);
+    if (!passwordMatches) {
+        return res.status(400).json({ message: 'Email atau password tidak cocok.' });
+    }
+    if (!account.isVerified) {
+        return res.status(403).json({ message: 'Akun belum diverifikasi.', needsVerification: true, email });
+    }
+
     const { password, ...user } = account;
     res.json({ ...user, token: signSessionToken(account._id, account.role) });
 };

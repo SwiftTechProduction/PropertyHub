@@ -8,10 +8,18 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 
 export const requestPasswordReset = async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
-    if (!validEmail(email)) return res.status(400).json({ message: 'Alamat email tidak valid.' });
-    if (process.env.NODE_ENV === 'production' && !process.env.SMTP_HOST) return res.status(503).json({ message: 'SMTP belum dikonfigurasi untuk reset password.' });
+    if (!validEmail(email)) {
+        return res.status(400).json({ message: 'Alamat email tidak valid.' });
+    }
+    if (process.env.NODE_ENV === 'production' && !process.env.SMTP_HOST) {
+        return res.status(503).json({ message: 'SMTP belum dikonfigurasi untuk reset password.' });
+    }
+
     const account = await pool.query('SELECT id FROM users WHERE email=$1 AND is_deleted=FALSE AND password IS NOT NULL', [email]);
-    if (!account.rowCount) return res.json({ message: 'Jika email terdaftar, tautan reset akan dikirim.' });
+    if (!account.rowCount) {
+        return res.json({ message: 'Jika email terdaftar, tautan reset akan dikirim.' });
+    }
+
     const token = randomBytes(32).toString('hex');
     await withPropertyTransaction(async (client) => {
         await client.query('DELETE FROM password_reset_tokens WHERE user_id=$1 AND used_at IS NULL', [account.rows[0].id]);
@@ -30,17 +38,27 @@ export const requestPasswordReset = async (req, res) => {
 export const resetPassword = async (req, res) => {
     const token = String(req.body.token || '');
     const password = String(req.body.password || '');
-    if (!/^[a-f0-9]{64}$/i.test(token) || password.length < 8) return res.status(400).json({ message: 'Tautan reset dan password minimal 8 karakter wajib diisi.' });
+    if (!/^[a-f0-9]{64}$/i.test(token) || password.length < 8) {
+        return res.status(400).json({ message: 'Tautan reset dan password minimal 8 karakter wajib diisi.' });
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
     const updated = await withPropertyTransaction(async (client) => {
         const valid = await client.query(`SELECT id,user_id FROM password_reset_tokens
             WHERE token_hash=$1 AND expires_at>NOW() AND used_at IS NULL FOR UPDATE`, [hashToken(token)]);
-        if (!valid.rowCount) return false;
+        if (!valid.rowCount) {
+            return false;
+        }
         const account = await client.query('UPDATE users SET password=$1,updated_at=NOW() WHERE id=$2 AND is_deleted=FALSE AND password IS NOT NULL RETURNING id', [passwordHash,valid.rows[0].user_id]);
-        if (!account.rowCount) return false;
+        if (!account.rowCount) {
+            return false;
+        }
         await client.query('UPDATE password_reset_tokens SET used_at=NOW() WHERE id=$1', [valid.rows[0].id]);
         return true;
     });
-    if (!updated) return res.status(400).json({ message: 'Tautan reset salah, sudah digunakan, atau kedaluwarsa.' });
+    if (!updated) {
+        return res.status(400).json({ message: 'Tautan reset salah, sudah digunakan, atau kedaluwarsa.' });
+    }
+
     res.json({ message: 'Password berhasil diatur ulang. Silakan login kembali.' });
 };

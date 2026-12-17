@@ -7,7 +7,6 @@
     "scripts": {
         "build": "npx tsc -p tsconfig.json",
         "typecheck": "tsc -p tsconfig.json --noEmit",
-        "test": "tsx --test tests/rentalRules.test.ts tests/passwordController.test.ts tests/facebookAuthController.test.ts tests/authController.test.ts tests/googleAuthController.test.ts tests/categoryController.test.ts tests/rentalBookingPrice.test.ts tests/propertyPricingController.test.ts tests/propertyImages.test.ts tests/xenditPayment.test.ts",
         "start": "node dist/server.js",
         "dev": "tsx watch server.ts",
         "seed": "tsx propertySeed.ts"

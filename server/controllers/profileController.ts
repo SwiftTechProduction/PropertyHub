@@ -7,8 +7,7 @@ import { isValidImageDataUrl } from '../utils/rentalRules';
 const profileFields = `id AS "_id",name,email,role,is_verified AS "isVerified",profile_image AS "profileImage",
     phone,business_name AS "businessName",pending_email AS "pendingEmail",created_at AS "createdAt",
     (password IS NOT NULL) AS "hasPassword",
-    (google_id IS NOT NULL) AS "googleConnected",google_email AS "googleEmail",
-    (facebook_id IS NOT NULL) AS "facebookConnected",facebook_email AS "facebookEmail"`;
+    (google_id IS NOT NULL) AS "googleConnected",google_email AS "googleEmail"`;
 
 export const getProfile = async (req, res) => {
     const result = await pool.query(`SELECT ${profileFields} FROM users WHERE id=$1 AND is_deleted=FALSE`, [req.user.id]);
@@ -20,10 +19,19 @@ export const updateProfile = async (req, res) => {
     const { name, currentPassword, newPassword, phone, businessName } = req.body;
     const image = req.body.profileImage;
     const validImage = image === undefined || image === null || image === '' || isValidImageDataUrl(image, ['image/jpeg', 'image/png', 'image/gif'], 1_000_000);
-    if (name !== undefined && (!String(name).trim() || String(name).length > 100)) return res.status(400).json({ message: 'Nama wajib diisi dan maksimal 100 karakter.' });
-    if (phone !== undefined && String(phone).length > 30) return res.status(400).json({ message: 'Nomor telepon maksimal 30 karakter.' });
-    if (businessName !== undefined && String(businessName).length > 120) return res.status(400).json({ message: 'Nama usaha maksimal 120 karakter.' });
-    if (!validImage) return res.status(400).json({ message: 'Foto profil harus JPG, PNG, GIF dan maksimal 1 MB.' });
+    if (name !== undefined && (!String(name).trim() || String(name).length > 100)) {
+        return res.status(400).json({ message: 'Nama wajib diisi dan maksimal 100 karakter.' });
+    }
+    if (phone !== undefined && String(phone).length > 30) {
+        return res.status(400).json({ message: 'Nomor telepon maksimal 30 karakter.' });
+    }
+    if (businessName !== undefined && String(businessName).length > 120) {
+        return res.status(400).json({ message: 'Nama usaha maksimal 120 karakter.' });
+    }
+    if (!validImage) {
+        return res.status(400).json({ message: 'Foto profil harus JPG, PNG, GIF dan maksimal 1 MB.' });
+    }
+
     try {
         await withPropertyTransaction(async (client) => {
             if (newPassword) await changePassword(client, req.user.id, currentPassword, newPassword);
@@ -36,18 +44,29 @@ export const updateProfile = async (req, res) => {
 };
 
 const changePassword = async (client, userId: number, currentPassword: string, newPassword: string) => {
-    if (String(newPassword).length < 8 || !currentPassword) throw new Error('Password saat ini dan password baru minimal 8 karakter wajib diisi.');
+    if (String(newPassword).length < 8 || !currentPassword) {
+        throw new Error('Password saat ini dan password baru minimal 8 karakter wajib diisi.');
+    }
+
     const user = await client.query('SELECT password FROM users WHERE id=$1 FOR UPDATE', [userId]);
-    if (!user.rows[0]?.password || !await bcrypt.compare(currentPassword, user.rows[0].password)) throw new Error('Password saat ini tidak benar.');
+    if (!user.rows[0]?.password) {
+        throw new Error('Password saat ini tidak benar.');
+    }
+
+    const passwordMatches = await bcrypt.compare(currentPassword, user.rows[0].password);
+    if (!passwordMatches) {
+        throw new Error('Password saat ini tidak benar.');
+    }
+
     await client.query('UPDATE users SET password=$1,updated_at=NOW() WHERE id=$2', [await bcrypt.hash(newPassword, 10), userId]);
 };
 
 export const requestEmailChange = async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: 'Alamat email baru tidak valid.' });
-    const account = await pool.query('SELECT password,google_id,facebook_id FROM users WHERE id=$1 AND is_deleted=FALSE', [req.user.id]);
+    const account = await pool.query('SELECT password,google_id FROM users WHERE id=$1 AND is_deleted=FALSE', [req.user.id]);
     if (!account.rowCount) return res.status(404).json({ message: 'Profil tidak ditemukan.' });
-    if (!account.rows[0].password && !account.rows[0].google_id && !account.rows[0].facebook_id) return res.status(400).json({ message: 'Masuk kembali melalui Google sebelum mengganti email.' });
+    if (!account.rows[0].password && !account.rows[0].google_id) return res.status(400).json({ message: 'Masuk kembali melalui Google sebelum mengganti email.' });
     const duplicate = await pool.query('SELECT 1 FROM users WHERE email=$1 AND id<>$2', [email, req.user.id]);
     if (duplicate.rowCount) return res.status(409).json({ message: 'Email tersebut sudah digunakan.' });
     if (process.env.NODE_ENV === 'production' && !process.env.SMTP_HOST) return res.status(503).json({ message: 'SMTP belum dikonfigurasi untuk verifikasi email.' });

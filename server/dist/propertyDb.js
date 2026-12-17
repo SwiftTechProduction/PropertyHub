@@ -1,0 +1,166 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.withPropertyTransaction = exports.initializePropertyDatabase = exports.pool = void 0;
+const pg_1 = require("pg");
+const PROPERTY_SCHEMA_LOCK_ID = 7324186251902;
+exports.pool = new pg_1.Pool({
+    connectionString: process.env.PROPERTY_DATABASE_URL,
+    ssl: process.env.PROPERTY_DATABASE_SSL === 'false' ? undefined : { rejectUnauthorized: false }
+});
+const initializePropertyDatabase = async () => {
+    const databaseUrl = process.env.PROPERTY_DATABASE_URL || '';
+    if (!databaseUrl || /xxxx|PROJECT_REF|YOUR_DB_PASSWORD|PASSWORD_KAMU/i.test(databaseUrl)) {
+        throw new Error('PROPERTY_DATABASE_URL harus berisi connection string database PostgreSQL baru khusus PropertyHub.');
+    }
+    const client = await exports.pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock($1)', [PROPERTY_SCHEMA_LOCK_ID]);
+        await client.query(`
+        CREATE TABLE IF NOT EXISTS users (
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password TEXT,
+            role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'tenant', 'admin')),
+            is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+            is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+            profile_image TEXT NOT NULL DEFAULT '',
+            pending_email TEXT,
+            phone TEXT NOT NULL DEFAULT '',
+            business_name TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        ALTER TABLE users ALTER COLUMN password DROP NOT NULL;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_email TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS business_name TEXT NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS google_email TEXT;
+        CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_idx ON users(google_id) WHERE google_id IS NOT NULL;
+
+        CREATE TABLE IF NOT EXISTS otps (
+            id BIGSERIAL PRIMARY KEY,
+            email TEXT NOT NULL,
+            otp TEXT NOT NULL,
+            action TEXT NOT NULL CHECK (action IN ('account_verification', 'email_change')),
+            expires_at TIMESTAMPTZ NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (email, action)
+        );
+
+        DELETE FROM otps WHERE action='password_reset';
+        ALTER TABLE otps DROP CONSTRAINT IF EXISTS otps_action_check;
+        ALTER TABLE otps ADD CONSTRAINT otps_action_check CHECK (action IN ('account_verification','email_change'));
+
+        CREATE TABLE IF NOT EXISTS password_reset_tokens (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TIMESTAMPTZ NOT NULL,
+            used_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS property_categories (
+            id BIGSERIAL PRIMARY KEY,
+            tenant_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            slug TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (tenant_id, slug)
+        );
+
+        CREATE TABLE IF NOT EXISTS properties (
+            id BIGSERIAL PRIMARY KEY,
+            tenant_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            category_id BIGINT REFERENCES property_categories(id) ON DELETE SET NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            city TEXT NOT NULL,
+            address TEXT NOT NULL,
+            property_type TEXT NOT NULL DEFAULT 'Homestay',
+            guest_capacity INTEGER NOT NULL CHECK (guest_capacity > 0),
+            base_price NUMERIC(12, 2) NOT NULL CHECK (base_price >= 0),
+            image TEXT NOT NULL DEFAULT '',
+            amenities JSONB NOT NULL DEFAULT '[]'::jsonb,
+            is_active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        ALTER TABLE properties ADD COLUMN IF NOT EXISTS category_id BIGINT REFERENCES property_categories(id) ON DELETE SET NULL;
+        ALTER TABLE properties ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+        CREATE TABLE IF NOT EXISTS property_rooms (
+            id BIGSERIAL PRIMARY KEY,
+            property_id BIGINT NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            capacity INTEGER NOT NULL CHECK (capacity > 0),
+            total_units INTEGER NOT NULL DEFAULT 1 CHECK (total_units > 0),
+            base_price NUMERIC(12, 2) NOT NULL CHECK (base_price >= 0),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        ALTER TABLE property_rooms ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+        CREATE TABLE IF NOT EXISTS price_rules (
+            id BIGSERIAL PRIMARY KEY,
+            property_id BIGINT NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+            room_id BIGINT REFERENCES property_rooms(id) ON DELETE CASCADE,
+            starts_on DATE NOT NULL,
+            ends_on DATE NOT NULL,
+            adjustment_type TEXT NOT NULL CHECK (adjustment_type IN ('fixed', 'percent')),
+            adjustment_value NUMERIC(12, 2) NOT NULL CHECK (adjustment_value >= 0),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            CHECK (ends_on >= starts_on)
+        );
+
+        ALTER TABLE price_rules ADD COLUMN IF NOT EXISTS event_name TEXT NOT NULL DEFAULT '';
+
+        CREATE TABLE IF NOT EXISTS room_availability (
+            room_id BIGINT NOT NULL REFERENCES property_rooms(id) ON DELETE CASCADE,
+            stay_date DATE NOT NULL,
+            is_available BOOLEAN NOT NULL DEFAULT TRUE,
+            PRIMARY KEY (room_id, stay_date)
+        );
+
+        CREATE INDEX IF NOT EXISTS properties_city_idx ON properties(city);
+        CREATE INDEX IF NOT EXISTS properties_tenant_idx ON properties(tenant_id);
+        CREATE INDEX IF NOT EXISTS properties_category_idx ON properties(category_id);
+        CREATE INDEX IF NOT EXISTS property_rooms_property_idx ON property_rooms(property_id);
+        CREATE INDEX IF NOT EXISTS price_rules_dates_idx ON price_rules(property_id, starts_on, ends_on);
+        CREATE INDEX IF NOT EXISTS password_reset_tokens_user_idx ON password_reset_tokens(user_id, expires_at);
+        CREATE INDEX IF NOT EXISTS room_availability_date_idx ON room_availability(stay_date, is_available);
+        `);
+        await client.query('COMMIT');
+    }
+    catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    }
+    finally {
+        client.release();
+    }
+};
+exports.initializePropertyDatabase = initializePropertyDatabase;
+const withPropertyTransaction = async (callback) => {
+    const client = await exports.pool.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await callback(client);
+        await client.query('COMMIT');
+        return result;
+    }
+    catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    }
+    finally {
+        client.release();
+    }
+};
+exports.withPropertyTransaction = withPropertyTransaction;

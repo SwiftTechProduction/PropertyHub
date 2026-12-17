@@ -7,8 +7,26 @@ import { formatRupiah } from '../utils/currency';
 import { useAuth } from '../context/AuthContext';
 import Pagination from '../components/Pagination';
 
-type Search = { city: string; checkIn: string; checkOut: string; guests: string; categoryId: string; search: string; sort: string; page: number; pageSize: number };
-type PageResult = { items: RentalProperty[]; total: number; page: number; pageSize: number; pageCount: number };
+type Search = {
+    city: string;
+    checkIn: string;
+    checkOut: string;
+    guests: string;
+    categoryId: string;
+    search: string;
+    sort: string;
+    page: number;
+    pageSize: number;
+};
+
+type PageResult = {
+    items: RentalProperty[];
+    total: number;
+    page: number;
+    pageSize: number;
+    pageCount: number;
+};
+
 type Category = { _id: number | string; name: string };
 const fallbackImage = 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=80';
 const slides = [
@@ -26,7 +44,17 @@ const RentalHome = () => {
     const [nameInput, setNameInput] = useState('');
     const [categories, setCategories] = useState<Category[]>([]);
     const [result, setResult] = useState<PageResult>({ items: [], total: 0, page: 1, pageSize: 9, pageCount: 0 });
-    const [query, setQuery] = useState<Search>({ city: '', checkIn: '', checkOut: '', guests: '1', categoryId: '', search: '', sort: 'price_asc', page: 1, pageSize: 9 });
+    const [query, setQuery] = useState<Search>({
+        city: '',
+        checkIn: '',
+        checkOut: '',
+        guests: '1',
+        categoryId: '',
+        search: '',
+        sort: 'price_asc',
+        page: 1,
+        pageSize: 9
+    });
     const [slide, setSlide] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -36,28 +64,99 @@ const RentalHome = () => {
         return () => window.clearInterval(timer);
     }, []);
 
-    useEffect(() => { api.get('/categories').then(({ data }) => setCategories(data)).catch(() => setCategories([])); }, []);
+    useEffect(() => {
+        api.get('/categories')
+            .then(({ data }) => {
+                setCategories(data);
+            })
+            .catch(() => {
+                setCategories([]);
+            });
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
-        api.get('/properties', { params: query }).then(({ data }) => { if (!cancelled) setResult(data); })
-            .catch((caught) => { if (!cancelled) setError(caught.response?.data?.message || 'Properti belum dapat dimuat.'); })
-            .finally(() => { if (!cancelled) setLoading(false); });
+
+        const loadProperties = async () => {
+            try {
+                const response = await api.get('/properties', { params: query });
+                if (!cancelled) {
+                    setResult(response.data);
+                }
+            } catch (caught) {
+                if (!cancelled) {
+                    setError(caught.response?.data?.message || 'Properti belum dapat dimuat.');
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        void loadProperties();
         return () => { cancelled = true; };
     }, [query]);
 
     const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        setQuery((current) => ({ ...current, city, checkIn, checkOut, guests, page: 1 }));
+        setQuery((current) => {
+            return {
+                ...current,
+                city,
+                checkIn,
+                checkOut,
+                guests,
+                page: 1
+            };
+        });
         document.getElementById('stays')?.scrollIntoView({ behavior: 'smooth' });
     };
 
     const applyNameFilter = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        setQuery((current) => ({ ...current, search: nameInput.trim(), page: 1 }));
+        setQuery((current) => {
+            return {
+                ...current,
+                search: nameInput.trim(),
+                page: 1
+            };
+        });
     };
 
-    const changeSort = (sort: string) => setQuery((current) => ({ ...current, sort, page: 1 }));
+    const changeSort = (sort: string) => {
+        setQuery((current) => {
+            return {
+                ...current,
+                sort,
+                page: 1
+            };
+        });
+    };
+
+    const changeSlide = (direction: number) => {
+        setSlide((current) => (current + slides.length + direction) % slides.length);
+    };
+
+    const changeCheckIn = (newCheckIn: string) => {
+        setCheckIn(newCheckIn);
+        if (checkOut && newCheckIn >= checkOut) {
+            setCheckOut('');
+        }
+    };
+
+    const changePage = (page: number) => {
+        setQuery((current) => {
+            return { ...current, page };
+        });
+    };
+
+    const changeCategory = (categoryId: string) => {
+        setQuery((current) => {
+            return { ...current, categoryId, page: 1 };
+        });
+    };
+
     const activeSlide = slides[slide];
 
     return (
@@ -71,13 +170,25 @@ const RentalHome = () => {
                 </div>
                 <div className="rental-hero-photo" style={{ backgroundImage: `url(${activeSlide.image})` }}>
                     <div className="hero-photo-caption"><span>Tempat menginap pilihan</span><strong>{activeSlide.caption}</strong></div>
-                    <div className="hero-carousel-controls"><button onClick={() => setSlide((slide + slides.length - 1) % slides.length)} aria-label="Slide sebelumnya"><FaChevronLeft /></button><span>{slide + 1} / {slides.length}</span><button onClick={() => setSlide((slide + 1) % slides.length)} aria-label="Slide berikutnya"><FaChevronRight /></button></div>
+                    <div className="hero-carousel-controls">
+                        <button onClick={() => changeSlide(-1)} aria-label="Slide sebelumnya"><FaChevronLeft /></button>
+                        <span>{slide + 1} / {slides.length}</span>
+                        <button onClick={() => changeSlide(1)} aria-label="Slide berikutnya"><FaChevronRight /></button>
+                    </div>
                 </div>
             </section>
 
             <form className="stay-search" onSubmit={submitSearch}>
                 <label className="search-field search-destination"><span><FaMapMarkerAlt /> DESTINASI</span><select value={city} onChange={(event) => setCity(event.target.value)}><option value="">Pilih kota tujuan</option>{['Jakarta', 'Bandung', 'Yogyakarta', 'Bali', 'Surabaya', 'Lombok', 'Malang', 'Semarang'].map((name) => <option value={name} key={name}>{name}</option>)}</select></label>
-                <label className="search-field"><span>CHECK-IN</span><input type="date" min={new Date().toISOString().slice(0, 10)} value={checkIn} onChange={(event) => { setCheckIn(event.target.value); if (checkOut && event.target.value >= checkOut) setCheckOut(''); }} /></label>
+                <label className="search-field">
+                    <span>CHECK-IN</span>
+                    <input
+                        type="date"
+                        min={new Date().toISOString().slice(0, 10)}
+                        value={checkIn}
+                        onChange={(event) => changeCheckIn(event.target.value)}
+                    />
+                </label>
                 <label className="search-field"><span>CHECK-OUT</span><input type="date" min={checkIn || new Date().toISOString().slice(0, 10)} value={checkOut} onChange={(event) => setCheckOut(event.target.value)} /></label>
                 <label className="search-field search-guests"><span><FaUsers /> TAMU</span><input type="number" min="1" max="9999" required value={guests} onChange={(event) => setGuests(event.target.value)} /></label>
                 <button className="search-submit" type="submit" aria-label="Cari penginapan"><FaArrowRight /></button>
@@ -85,10 +196,28 @@ const RentalHome = () => {
 
             <section id="stays" className="stay-list-section">
                 <div className="stay-section-heading"><div><span className="rental-kicker">PILIHAN PENGINAPAN · {result.total} HASIL</span><h2>Ruang untuk singgah, bekerja, atau berlibur.</h2></div></div>
-                <div className="catalog-controls"><form className="catalog-name-filter" onSubmit={applyNameFilter}><input aria-label="Cari nama properti" placeholder="Cari nama properti" value={nameInput} onChange={(event) => setNameInput(event.target.value)} /><button type="submit">Cari</button></form><label>Kategori<select value={query.categoryId} onChange={(event) => setQuery((current) => ({ ...current, categoryId: event.target.value, page: 1 }))}><option value="">Semua kategori</option>{categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}</select></label><label>Urutkan<select value={query.sort} onChange={(event) => changeSort(event.target.value)}><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option><option value="name_asc">Nama A–Z</option><option value="name_desc">Nama Z–A</option></select></label></div>
+                <div className="catalog-controls"><form className="catalog-name-filter" onSubmit={applyNameFilter}><input aria-label="Cari nama properti" placeholder="Cari nama properti" value={nameInput} onChange={(event) => setNameInput(event.target.value)} /><button type="submit">Cari</button></form>                <label>
+                    Kategori
+                    <select value={query.categoryId} onChange={(event) => changeCategory(event.target.value)}>
+                        <option value="">Semua kategori</option>
+                        {categories.map((category) => (
+                            <option key={category._id} value={category._id}>{category.name}</option>
+                        ))}
+                    </select>
+                </label>
+                <label>
+                    Urutkan
+                    <select value={query.sort} onChange={(event) => changeSort(event.target.value)}>
+                        <option value="price_asc">Harga terendah</option>
+                        <option value="price_desc">Harga tertinggi</option>
+                        <option value="name_asc">Nama A–Z</option>
+                        <option value="name_desc">Nama Z–A</option>
+                    </select>
+                </label>
+            </div>
                 {error && <p className="rental-alert" role="alert">{error}</p>}
                 {loading ? <div className="stay-grid">{[1, 2, 3].map((item) => <div className="stay-skeleton" key={item} />)}</div> : result.items.length ? <div className="stay-grid">{result.items.map((property) => <Link to={`/properties/${property._id}`} key={property._id} className="stay-card"><div className="stay-card-image"><img src={property.image || fallbackImage} alt={property.title} loading="lazy" /><span className="stay-type">{property.category || property.propertyType}</span>{property.isAvailable === false && <span className="stay-availability">Tanggal ini penuh</span>}</div><div className="stay-card-content"><div className="stay-card-location">{property.city} <span>·</span> {property.address}</div><h3>{property.title}</h3><div className="stay-card-meta"><span><FaUsers /> Sampai {property.guestCapacity} tamu</span></div><div className="stay-card-price"><strong>{formatRupiah(Number(property.startingPrice ?? property.basePrice))}</strong><span> / malam</span><FaArrowRight /></div></div></Link>)}</div> : <div className="empty-stays"><span className="empty-stays-mark"><FaBed /></span><h3>Belum ada penginapan di pencarian ini</h3><p>Coba ubah kota, tanggal, atau filter kategori.</p>{!user && <Link className="outline-link" to="/register/tenant">Daftar sebagai tenant <FaArrowRight /></Link>}</div>}
-                {!loading && <Pagination page={query.page} pageCount={result.pageCount} onChange={(page) => setQuery((current) => ({ ...current, page }))} />}
+                {!loading && <Pagination page={query.page} pageCount={result.pageCount} onChange={changePage} />}
             </section>
             {!user && <section className="tenant-banner"><div><span className="rental-kicker">PUNYA TEMPAT UNTUK DISEWAKAN?</span><h2>Jadikan ruangmu bagian dari perjalanan seseorang.</h2></div><Link to="/register/tenant">Mulai kelola properti <FaArrowRight /></Link></section>}
         </div>

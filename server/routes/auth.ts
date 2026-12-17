@@ -9,14 +9,12 @@ import {
 import { requestPasswordReset, resetPassword } from '../controllers/passwordController';
 import { getProfile, requestEmailChange, updateProfile, verifyEmailChange } from '../controllers/profileController';
 import { googleLogin } from '../controllers/googleAuthController';
-import { facebookLogin } from '../controllers/facebookAuthController';
 import { protect } from '../middleware/auth';
 const router = express.Router();
 
 router.post('/register', register);
 router.post('/login', login);
 router.post('/google', googleLogin);
-router.post('/facebook', facebookLogin);
 router.post('/verify-otp', verifyOTP);
 router.post('/resend-verification', resendVerificationOTP);
 router.post('/forgot-password', requestPasswordReset);

@@ -39,7 +39,7 @@
   .stay-date-panel { position: static; grid-row: 1; }
   .room-option { grid-template-columns: 38px minmax(0, 1fr); gap: .7rem; }
   .room-icon { width: 36px; height: 36px; }
-  .room-booking { grid-column: 2; align-items: flex-start; }
+  .room-price { grid-column: 2; align-items: flex-start; }
   .detail-amenities > div { grid-template-columns: 1fr; }
   .calendar-day { min-height: 52px; }
   .calendar-day small { font-size: .48rem; }
@@ -55,13 +55,6 @@
   .dashboard-form-grid { grid-template-columns: 1fr; }
   .dashboard-form .field-span { grid-column: auto; }
   .pricing-management { grid-template-columns: 1fr; gap: 1rem; }
-  .booking-row { grid-template-columns: 64px minmax(0, 1fr); gap: .65rem; }
-  .booking-property-thumb img { width: 64px; height: 64px; }
-  .booking-actions { grid-column: 2; align-items: flex-start; }
-  .booking-actions > small { text-align: left; }
-  .report-filters { grid-template-columns: 1fr 1fr; }
-  .report-summary { grid-template-columns: 1fr 1fr; }
-  .report-summary small { grid-column: 1 / -1; }
   .add-room-inline, .room-edit-grid { grid-template-columns: 1fr 1fr; }
   .add-room-inline .dark-action { grid-column: 1 / -1; }
   .availability-setter { align-items: flex-start; flex-wrap: wrap; }

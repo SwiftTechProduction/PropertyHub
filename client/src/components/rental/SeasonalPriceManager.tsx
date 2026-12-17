@@ -4,9 +4,39 @@ import api from '../../utils/axios';
 import { formatRupiah } from '../../utils/currency';
 import type { PropertyRoom } from '../../types';
 
-type Rule = { _id: number | string; roomId: number | string | null; startsOn: string; endsOn: string; adjustmentType: 'fixed' | 'percent'; adjustmentValue: number; eventName: string };
-type ManagedProperty = { _id: number | string; title: string; rooms: PropertyRoom[]; priceRules: Rule[] };
-type Draft = { eventName: string; roomId: string; startsOn: string; endsOn: string; adjustmentType: 'fixed' | 'percent'; adjustmentValue: string };
+type Rule = {
+    _id: number | string;
+    roomId: number | string | null;
+    startsOn: string;
+    endsOn: string;
+    adjustmentType: 'fixed' | 'percent';
+    adjustmentValue: number;
+    eventName: string;
+};
+
+type ManagedProperty = {
+    _id: number | string;
+    title: string;
+    rooms: PropertyRoom[];
+    priceRules: Rule[];
+};
+
+type Draft = {
+    eventName: string;
+    roomId: string;
+    startsOn: string;
+    endsOn: string;
+    adjustmentType: 'fixed' | 'percent';
+    adjustmentValue: string;
+};
+
+type RuleRow = Rule & {
+    propertyId: string;
+    propertyName: string;
+    roomName: string;
+    status: 'Berakhir' | 'Akan datang' | 'Aktif';
+};
+
 const emptyDraft: Draft = { eventName: '', roomId: '', startsOn: '', endsOn: '', adjustmentType: 'fixed', adjustmentValue: '' };
 const formatDate = (date: string) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date.slice(0, 10)}T00:00:00Z`));
 
@@ -18,47 +48,112 @@ const SeasonalPriceManager = ({ properties, onReload }: { properties: ManagedPro
     const [sort, setSort] = useState('newest');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const property = properties.find((item) => String(item._id) === propertyId) || properties[0];
+    const selectedProperty = properties.find((item) => String(item._id) === propertyId);
+    const property = selectedProperty || properties[0];
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
-    const rules = properties.flatMap((item) => item.priceRules.map((rule) => ({
-        ...rule,
-        propertyId: String(item._id),
-        propertyName: item.title,
-        roomName: rule.roomId ? item.rooms.find((room) => String(room._id) === String(rule.roomId))?.name || 'Kamar tidak ditemukan' : 'Semua tipe kamar',
-        status: rule.endsOn.slice(0, 10) < today ? 'Berakhir' : rule.startsOn.slice(0, 10) > today ? 'Akan datang' : 'Aktif'
-    }))).filter((rule) => `${rule.eventName || ''} ${rule.propertyName} ${rule.roomName} ${rule.status}`.toLocaleLowerCase('id-ID').includes(search.trim().toLocaleLowerCase('id-ID')))
-        .sort((first, second) => sort === 'name' ? (first.eventName || '').localeCompare(second.eventName || '', 'id')
-            : sort === 'oldest' ? first.startsOn.localeCompare(second.startsOn)
-            : second.startsOn.localeCompare(first.startsOn));
+    const rules: RuleRow[] = [];
+    const searchText = search.trim().toLocaleLowerCase('id-ID');
+
+    for (const item of properties) {
+        for (const rule of item.priceRules) {
+            let roomName = 'Semua tipe kamar';
+
+            if (rule.roomId) {
+                const room = item.rooms.find((itemRoom) => String(itemRoom._id) === String(rule.roomId));
+                roomName = room ? room.name : 'Kamar tidak ditemukan';
+            }
+
+            let status: RuleRow['status'] = 'Aktif';
+            if (rule.endsOn.slice(0, 10) < today) {
+                status = 'Berakhir';
+            } else if (rule.startsOn.slice(0, 10) > today) {
+                status = 'Akan datang';
+            }
+
+            const row: RuleRow = {
+                ...rule,
+                propertyId: String(item._id),
+                propertyName: item.title,
+                roomName,
+                status
+            };
+            const rowText = `${row.eventName} ${row.propertyName} ${row.roomName} ${row.status}`;
+
+            if (!rowText.toLocaleLowerCase('id-ID').includes(searchText)) {
+                continue;
+            }
+
+            rules.push(row);
+        }
+    }
+
+    if (sort === 'name') {
+        rules.sort((first, second) => first.eventName.localeCompare(second.eventName, 'id'));
+    } else if (sort === 'oldest') {
+        rules.sort((first, second) => first.startsOn.localeCompare(second.startsOn));
+    } else {
+        rules.sort((first, second) => second.startsOn.localeCompare(first.startsOn));
+    }
 
     const save = async (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault(); setBusy(true); setError('');
-        const body = { ...draft, eventName: draft.eventName.trim(), roomId: draft.roomId || null, adjustmentValue: Number(draft.adjustmentValue) };
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+
+        const body = {
+            ...draft,
+            eventName: draft.eventName.trim(),
+            roomId: draft.roomId || null,
+            adjustmentValue: Number(draft.adjustmentValue)
+        };
+
         try {
-            if (editingId) await api.put(`/properties/${property._id}/pricing/${editingId}`, body);
-            else await api.post(`/properties/${property._id}/pricing`, body);
+            if (editingId) {
+                await api.put(`/properties/${property._id}/pricing/${editingId}`, body);
+            } else {
+                await api.post(`/properties/${property._id}/pricing`, body);
+            }
+
             setDraft(emptyDraft); setEditingId(null);
             await onReload();
-        } catch (caught) { setError(caught.response?.data?.message || 'Aturan harga gagal disimpan.'); }
-        finally { setBusy(false); }
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Aturan harga gagal disimpan.');
+        } finally {
+            setBusy(false);
+        }
     };
 
-    const edit = (rule: typeof rules[number]) => {
+    const edit = (rule: RuleRow) => {
         setPropertyId(rule.propertyId);
         setEditingId(String(rule._id));
-        setDraft({ eventName: rule.eventName || '', roomId: rule.roomId ? String(rule.roomId) : '', startsOn: String(rule.startsOn).slice(0, 10), endsOn: String(rule.endsOn).slice(0, 10), adjustmentType: rule.adjustmentType, adjustmentValue: String(rule.adjustmentValue) });
+        setDraft({
+            eventName: rule.eventName || '',
+            roomId: rule.roomId ? String(rule.roomId) : '',
+            startsOn: String(rule.startsOn).slice(0, 10),
+            endsOn: String(rule.endsOn).slice(0, 10),
+            adjustmentType: rule.adjustmentType,
+            adjustmentValue: String(rule.adjustmentValue)
+        });
         setError('');
     };
 
-    const remove = async (rule: typeof rules[number]) => {
+    const remove = async (rule: RuleRow) => {
         if (!window.confirm('Hapus aturan harga tanggal ini?')) return;
-        setBusy(true); setError('');
+        setBusy(true);
+        setError('');
+
         try {
             await api.delete(`/properties/${rule.propertyId}/pricing/${rule._id}`);
-            if (editingId === String(rule._id)) { setEditingId(null); setDraft(emptyDraft); }
+            if (editingId === String(rule._id)) {
+                setEditingId(null);
+                setDraft(emptyDraft);
+            }
             await onReload();
-        } catch (caught) { setError(caught.response?.data?.message || 'Aturan harga gagal dihapus.'); }
-        finally { setBusy(false); }
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Aturan harga gagal dihapus.');
+        } finally {
+            setBusy(false);
+        }
     };
 
     return <section className="dashboard-section pricing-management">

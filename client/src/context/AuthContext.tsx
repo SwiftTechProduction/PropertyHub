@@ -33,7 +33,6 @@ interface AuthContextValue {
     user: User | null;
     login: (email: string, password: string, expectedRole?: 'user' | 'tenant') => Promise<User>;
     googleLogin: (idToken: string, role: 'user' | 'tenant', phone?: string, businessName?: string) => Promise<User>;
-    facebookLogin: (accessToken: string, role: 'user' | 'tenant') => Promise<User>;
     register: (
         name: string,
         email: string,
@@ -102,18 +101,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
     };
 
-    const facebookLogin = async (accessToken: string, role: 'user' | 'tenant'): Promise<User> => {
-        try {
-            const { data } = await api.post('/auth/facebook', { accessToken, role });
-            setUser(data);
-            localStorage.setItem('userInfo', JSON.stringify(data));
-            localStorage.setItem('token', data.token);
-            return data;
-        } catch (error) {
-            throw new Error(getApiErrorMessage(error, 'Login Facebook gagal. Coba lagi.'));
-        }
-    };
-
     /** Mendaftarkan akun baru dan meminta kode verifikasi OTP. */
     const register = async (
         name: string,
@@ -170,7 +157,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, googleLogin, facebookLogin, register, resendVerificationOTP, verifyOTP, updateUser, logout, loading }}>
+        <AuthContext.Provider value={{ user, login, googleLogin, register, resendVerificationOTP, verifyOTP, updateUser, logout, loading }}>
             {!loading && children}
         </AuthContext.Provider>
     );
