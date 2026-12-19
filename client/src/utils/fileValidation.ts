@@ -12,6 +12,13 @@ export const readProfilePhoto = async (file: File) => {
     return readAsDataUrl(file);
 };
 
+export const readPaymentProof = async (file: File) => {
+    if (!/\.(jpg|png)$/i.test(file.name) || !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0 || file.size > 1_000_000) {
+        throw new Error('Bukti pembayaran harus JPG/PNG dan maksimal 1 MB.');
+    }
+    return readAsDataUrl(file);
+};
+
 export const readPropertyPhoto = async (file: File) => {
     if (!/\.(jpe?g|png)$/i.test(file.name) || !['image/jpeg', 'image/png'].includes(file.type) || file.size > 5_000_000) {
         throw new Error('Foto properti harus JPG/PNG dan maksimal 5 MB.');

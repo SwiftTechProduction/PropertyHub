@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FaArrowLeft, FaArrowRight, FaCheck, FaChevronLeft, FaChevronRight, FaMapMarkerAlt, FaUsers } from 'react-icons/fa';
 import api from '../utils/axios';
 import type { PropertyRoom, RentalProperty } from '../types';
 import { formatRupiah } from '../utils/currency';
 import PhotoGallery from '../components/rental/PhotoGallery';
+import { useAuth } from '../context/AuthContext';
 
 type CalendarDay = { date: string; price: number; isAvailable: boolean; availableUnits: number };
 type PropertyDetailData = RentalProperty & { rooms: PropertyRoom[] };
@@ -23,6 +24,9 @@ const countNights = (checkIn: string, checkOut: string) => {
 
 const PropertyDetail = () => {
     const { id } = useParams();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const [booking, setBooking] = useState(false);
     const today = indonesiaToday();
     const [checkIn, setCheckIn] = useState(today);
     const [checkOut, setCheckOut] = useState(tomorrow(today));
@@ -129,6 +133,27 @@ const PropertyDetail = () => {
             return Number(room.totalPrice);
         }
         return Number(room.basePrice) * nights;
+    };
+
+    const bookRoom = async (room: PropertyRoom) => {
+        if (!user) {
+            navigate('/login/user', { state: { from: `/properties/${id}` } });
+            return;
+        }
+        if (user.role !== 'user') {
+            setError('Gunakan akun penyewa untuk membuat pesanan.');
+            return;
+        }
+        setBooking(true);
+        setError('');
+        try {
+            await api.post('/bookings', { propertyId: id, roomId: room._id, checkIn, checkOut, guests: guestCount, expectedAmount: estimate(room) });
+            navigate('/dashboard');
+        } catch (caught) {
+            setError(caught.response?.data?.message || 'Pemesanan gagal dibuat.');
+        } finally {
+            setBooking(false);
+        }
     };
 
     const selectCalendarDate = (date: string) => {
@@ -240,7 +265,7 @@ const PropertyDetail = () => {
                     <div className="room-list"><div className="room-list-heading"><h2>Jenis kamar</h2><span>Harga menyesuaikan tanggal</span></div>
                         {property.rooms.map((room) => {
                             const available = validGuests && room.isAvailable !== false && Number(room.capacity) >= Number(guests);
-                            return <article className="room-option" key={room._id}><div className="room-icon">{room.name.slice(0, 1)}</div><div className="room-copy"><h3>{room.name}</h3><p>{room.description || `Maksimal ${room.capacity} tamu · ${room.totalUnits} unit`}</p><span><FaUsers /> Kapasitas {room.capacity} orang</span>{checkOut && quoteReady && <p>{room.availableUnits ?? 0} dari {room.totalUnits} unit tersedia</p>}</div><div className="room-price"><strong>{!checkOut ? 'Pilih tanggal' : quoteLoading ? 'Menghitung...' : quoteReady ? formatRupiah(estimate(room)) : 'Harga belum tersedia'}</strong><small>{checkOut ? `${nights} malam · total` : 'Pilih tanggal check-out'}</small><span>{available ? 'Tersedia' : 'Tidak tersedia'}</span></div><PhotoGallery className="room-gallery" label={`kamar ${room.name}`} images={room.images || []} /></article>;
+                            return <article className="room-option" key={room._id}><div className="room-icon">{room.name.slice(0, 1)}</div><div className="room-copy"><h3>{room.name}</h3><p>{room.description || `Maksimal ${room.capacity} tamu · ${room.totalUnits} unit`}</p><span><FaUsers /> Kapasitas {room.capacity} orang</span>{checkOut && quoteReady && <p>{room.availableUnits ?? 0} dari {room.totalUnits} unit tersedia</p>}</div><div className="room-price"><strong>{!checkOut ? 'Pilih tanggal' : quoteLoading ? 'Menghitung...' : quoteReady ? formatRupiah(estimate(room)) : 'Harga belum tersedia'}</strong><small>{checkOut ? `${nights} malam · total` : 'Pilih tanggal check-out'}</small><span>{available ? 'Tersedia' : 'Tidak tersedia'}</span><button className="dark-action" disabled={!available || !checkOut || !quoteReady || quoteLoading || booking} onClick={() => void bookRoom(room)}>{booking ? 'Memproses...' : 'Pesan kamar'}</button></div><PhotoGallery className="room-gallery" label={`kamar ${room.name}`} images={room.images || []} /></article>;
                         })}
                     </div>
                 </section>

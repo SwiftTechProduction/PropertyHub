@@ -28,7 +28,7 @@ const PropertyNavbar = () => {
                 <div className="property-header-actions"><button className="property-menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'}>{menuOpen ? <FaTimes /> : <FaBars />}</button></div>
                 <nav className={`property-nav${menuOpen ? ' property-nav-open' : ''}`} aria-label="Navigasi utama">
                     <NavLink to="/" end onClick={closeMenu}>Jelajahi</NavLink>
-                    {user ? <>{user.role === 'tenant' && <NavLink to="/dashboard" onClick={closeMenu}>Kelola properti</NavLink>}<Link to="/profile" className="property-signin" onClick={closeMenu}>Profil</Link><button className="property-account-button" onClick={logoutAccount}><FaSignOutAlt /> Keluar</button></> : <><Link to="/register" className="property-signin" onClick={closeMenu}>Daftar</Link><button type="button" className="property-login-button" onClick={() => { setLoginOpen(true); closeMenu(); }}>Masuk</button></>}
+                    {user ? <><NavLink to="/dashboard" onClick={closeMenu}>{user.role === 'tenant' ? 'Kelola properti' : 'Pesanan saya'}</NavLink><Link to="/profile" className="property-signin" onClick={closeMenu}>Profil</Link><button className="property-account-button" onClick={logoutAccount}><FaSignOutAlt /> Keluar</button></> : <><Link to="/register" className="property-signin" onClick={closeMenu}>Daftar</Link><button type="button" className="property-login-button" onClick={() => { setLoginOpen(true); closeMenu(); }}>Masuk</button></>}
                 </nav>
             </div>
             {loginOpen && createPortal(<div className="login-role-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setLoginOpen(false); }}>

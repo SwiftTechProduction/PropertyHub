@@ -2,14 +2,15 @@ import React from "react";
 import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom";
 import PropertyNavbar from "./components/PropertyNavbar";
 import RentalHome from "./pages/RentalHome";
+import PropertyDetail from "./pages/PropertyDetail";
+import RentalDashboard from "./pages/RentalDashboard";
 import ProfilePage from "./pages/ProfilePage";
 import ForgotPassword from "./pages/ForgotPassword";
 import ConfirmResetPassword from "./pages/ConfirmResetPassword";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import PropertyDetail from "./pages/PropertyDetail";
-import RentalDashboard from "./pages/RentalDashboard";
 
+/** Mengatur routing katalog, detail properti, autentikasi, dan dashboard rental. */
 function App() {
   return (
     <Router>
@@ -18,13 +19,13 @@ function App() {
         <main className="property-app-main">
           <Routes>
             <Route path="/" element={<RentalHome />} />
+            <Route path="/properties/:id" element={<PropertyDetail />} />
             <Route path="/login" element={<Login />} />
             <Route path="/login/:role" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/register/:role" element={<Register />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/properties/:id" element={<PropertyDetail />} />
             <Route path="/dashboard" element={<RentalDashboard />} />
+            <Route path="/profile" element={<ProfilePage />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ConfirmResetPassword />} />
             <Route

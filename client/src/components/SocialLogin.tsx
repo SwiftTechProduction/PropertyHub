@@ -4,7 +4,7 @@ import { FaGoogle } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const SocialLogin = ({ role, onError }: { role: 'user' | 'tenant'; onError: (message: string) => void }) => {
+const SocialLogin = ({ role, onError, returnTo = '/' }: { role: 'user' | 'tenant'; onError: (message: string) => void; returnTo?: string }) => {
     const [loading, setLoading] = useState(false);
     const { googleLogin } = useAuth();
     const navigate = useNavigate();
@@ -14,7 +14,7 @@ const SocialLogin = ({ role, onError }: { role: 'user' | 'tenant'; onError: (mes
         if (loading) return;
         if (!credential) return onError('Google tidak mengembalikan token login.');
         setLoading(true); onError('');
-        try { await googleLogin(credential, role); navigate(role === 'tenant' ? '/dashboard' : '/'); }
+        try { await googleLogin(credential, role); navigate(role === 'tenant' ? '/dashboard' : returnTo); }
         catch (caught) { onError(caught instanceof Error ? caught.message : 'Login Google gagal.'); }
         finally { setLoading(false); }
     };

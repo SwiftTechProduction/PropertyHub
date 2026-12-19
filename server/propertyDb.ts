@@ -130,6 +130,25 @@ export const initializePropertyDatabase = async () => {
             PRIMARY KEY (room_id, stay_date)
         );
 
+        CREATE TABLE IF NOT EXISTS bookings (
+            id BIGSERIAL PRIMARY KEY,
+            property_id BIGINT NOT NULL REFERENCES properties(id),
+            room_id BIGINT NOT NULL REFERENCES property_rooms(id),
+            user_id BIGINT NOT NULL REFERENCES users(id),
+            check_in DATE NOT NULL,
+            check_out DATE NOT NULL CHECK (check_out > check_in),
+            guests INTEGER NOT NULL CHECK (guests > 0),
+            amount NUMERIC(12, 2) NOT NULL,
+            status TEXT NOT NULL DEFAULT 'waiting_for_payment',
+            payment_proof TEXT NOT NULL DEFAULT '',
+            payment_deadline TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '1 hour'),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS bookings_room_dates_idx ON bookings(room_id, check_in, check_out);
+        CREATE INDEX IF NOT EXISTS bookings_user_idx ON bookings(user_id, created_at);
+
         CREATE INDEX IF NOT EXISTS properties_city_idx ON properties(city);
         CREATE INDEX IF NOT EXISTS properties_tenant_idx ON properties(tenant_id);
         CREATE INDEX IF NOT EXISTS properties_category_idx ON properties(category_id);

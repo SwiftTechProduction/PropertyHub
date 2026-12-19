@@ -7,6 +7,9 @@
       "maxDuration": 60
     }
   },
+  "crons": [
+    { "path": "/api/cron/bookings", "schedule": "* * * * *" }
+  ],
   "rewrites": [
     {
       "source": "/:path((?!api(?:/|$)).*)",

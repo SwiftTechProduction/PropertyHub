@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import SocialLogin from '../components/SocialLogin';
 
@@ -13,6 +13,8 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
     const { login } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const returnTo = typeof location.state?.from === 'string' && location.state.from.startsWith('/properties/') ? location.state.from : '/';
     const { role } = useParams();
     const expectedRole = role === 'tenant' || role === 'user' ? role : undefined;
 
@@ -20,7 +22,7 @@ const Login = () => {
         event.preventDefault(); setLoading(true); setError('');
         try {
             const user = await login(email, password, expectedRole);
-            navigate(user.role === 'tenant' ? '/dashboard' : '/');
+            navigate(user.role === 'tenant' ? '/dashboard' : returnTo);
         }
         catch (caught) { setError(errorMessage(caught)); }
         finally { setLoading(false); }
@@ -30,7 +32,7 @@ const Login = () => {
         {error && <p role="alert" className="notice notice-error">{error}</p>}
         <form onSubmit={(event) => void submit(event)} className="space-y-5"><label className="field-label" htmlFor="login-email">Alamat email<input id="login-email" type="email" required autoComplete="email" className="field-control mt-2" value={email} onChange={(event) => setEmail(event.target.value)} /></label><label className="field-label" htmlFor="login-password">Password<input id="login-password" type="password" required autoComplete="current-password" className="field-control mt-2" value={password} onChange={(event) => setPassword(event.target.value)} /></label><button type="submit" disabled={loading} className="button-primary w-full">{loading ? 'Memproses…' : 'Masuk ke akun'}</button></form>
         <Link className="mt-4 block text-center text-sm font-semibold text-violet-700" to="/forgot-password">Lupa password?</Link>
-        <SocialLogin role={expectedRole || 'user'} onError={setError} />
+        <SocialLogin role={expectedRole || 'user'} returnTo={returnTo} onError={setError} />
         <p className="mt-7 text-center text-sm text-slate-500">Belum punya akun? <Link to={`/register/${expectedRole || 'user'}`} className="font-bold text-violet-700 hover:underline">Daftar sekarang</Link></p>
     </section>;
 };

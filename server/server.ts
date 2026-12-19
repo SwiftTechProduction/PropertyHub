@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { initializePropertyDatabase, pool } from './propertyDb';
 import app from './app';
+import { syncRentalBookingStates } from './controllers/rentalBookingController';
 
 const PORT = process.env.PORT || 5000;
 
@@ -11,6 +12,8 @@ const start = async () => {
     }
 
     await initializePropertyDatabase();
+    await syncRentalBookingStates();
+    setInterval(() => { void syncRentalBookingStates().catch((error) => console.error('Gagal memperbarui booking:', error)); }, 60_000);
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 };
 

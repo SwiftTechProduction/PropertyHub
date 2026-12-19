@@ -7,6 +7,7 @@ import type { PropertyRoom, RentalProperty } from '../types';
 import CategoryManager from '../components/rental/CategoryManager';
 import PropertyManager from '../components/rental/PropertyManager';
 import SeasonalPriceManager from '../components/rental/SeasonalPriceManager';
+import TenantOrderList from '../components/rental/TenantOrderList';
 
 type Category = { _id: number | string; name: string };
 type PropertyRow = RentalProperty & { rooms: PropertyRoom[]; priceRules: { _id: number | string; roomId: number | string | null; startsOn: string; endsOn: string; adjustmentType: 'fixed' | 'percent'; adjustmentValue: number; eventName: string }[] };
@@ -40,6 +41,7 @@ const TenantDashboard = () => {
         {error && <p className="rental-alert" role="alert">{error}</p>}
         <details className="tenant-menu"><summary><span><FaBuilding /> Properti dan kategori</span><FaChevronDown /></summary><div className="tenant-menu-content"><CategoryManager categories={categories} onChange={setCategories} /><PropertyManager properties={properties} categories={categories} onReload={load} /></div></details>
         <details className="tenant-menu"><summary><span><FaCalendarAlt /> Harga dan ketersediaan</span><FaChevronDown /></summary><div className="tenant-menu-content">{properties.length > 0 ? <SeasonalPriceManager properties={properties} onReload={load} /> : <p className="dashboard-empty">Belum ada properti untuk diatur.</p>}</div></details>
+        <TenantOrderList />
     </main>;
 };
 
